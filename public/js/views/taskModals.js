@@ -452,3 +452,364 @@ export function openProjectModal({ hackathonId, project = null, members = [], on
     },
   });
 }
+
+/**
+ * Administrator cross-hackathon Project creation modal.
+ */
+export function openAdminProjectModal({ hackathons = [], defaultHackathonId = '', onSaved }) {
+  const activeHacks = hackathons.filter((h) => h.status !== 'archived');
+  if (!activeHacks.length) {
+    showToast('Create a hackathon first before adding a project.', 'warning');
+    return;
+  }
+
+  const chosenHackId = defaultHackathonId || String(activeHacks[0]._id);
+
+  openModal({
+    title: 'Create Project (Admin)',
+    subtitle: 'Add a project inside any active hackathon workspace.',
+    bodyHtml: `
+      <form id="hf-adm-proj-form" class="form-grid">
+        <div class="field">
+          <label class="field-label" for="apf-hack">Target Hackathon</label>
+          <select id="apf-hack" class="select" required>
+            ${activeHacks
+              .map(
+                (h) =>
+                  `<option value="${escapeHtml(h._id)}" ${
+                    String(h._id) === String(chosenHackId) ? 'selected' : ''
+                  }>${escapeHtml(h.name)} (${escapeHtml(h.teamName)})</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="apf-name">Project Name</label>
+            <input id="apf-name" class="input" required placeholder="e.g. SHIVAR" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="apf-cat">Category</label>
+            <input id="apf-cat" class="input" value="Core Platform" placeholder="e.g. AgriTech / AI / Web" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="apf-desc">Description</label>
+          <textarea id="apf-desc" class="textarea" placeholder="Core modules and objectives…"></textarea>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="apf-start">Start Date</label>
+            <input id="apf-start" class="input" type="date" value="${toDateInputValue(new Date())}" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="apf-dl">Deadline</label>
+            <input id="apf-dl" class="input" type="date" required value="${toDateInputValue(new Date(Date.now() + 5 * 86400000))}" />
+          </div>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost" id="apf-cancel">Cancel</button>
+      <button type="submit" form="hf-adm-proj-form" class="btn btn-primary" id="apf-save">Create Project</button>
+    `,
+    onMount: (root) => {
+      root.querySelector('#apf-cancel')?.addEventListener('click', closeModal);
+      root.querySelector('#hf-adm-proj-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = root.querySelector('#apf-save');
+        btn.disabled = true;
+        try {
+          const hackId = root.querySelector('#apf-hack').value;
+          await api.post(`/api/workspaces/${hackId}/projects`, {
+            name: root.querySelector('#apf-name').value.trim(),
+            category: root.querySelector('#apf-cat').value.trim(),
+            description: root.querySelector('#apf-desc').value.trim(),
+            startDate: root.querySelector('#apf-start').value,
+            deadline: root.querySelector('#apf-dl').value,
+          });
+          showToast('Project created successfully.', 'success');
+          closeModal();
+          if (onSaved) await onSaved();
+        } catch (err) {
+          showToast(err.message, 'error');
+          btn.disabled = false;
+        }
+      });
+    },
+  });
+}
+
+/**
+ * Administrator cross-hackathon Task creation modal.
+ * Lets admin select any hackathon, project (or quick-create one), and assign to any/all members.
+ */
+export function openAdminTaskModal({
+  hackathons = [],
+  projects = [],
+  workloads = [],
+  allTasks = [],
+  defaultHackathonId = '',
+  defaultProjectId = '',
+  defaultAssigneeId = '',
+  onSaved,
+}) {
+  const activeHacks = hackathons.filter((h) => h.status !== 'archived');
+  if (!activeHacks.length) {
+    showToast('Create a hackathon first before adding tasks.', 'warning');
+    return;
+  }
+
+  let selectedHackId = String(defaultHackathonId || '');
+  if (!selectedHackId && defaultAssigneeId) {
+    const owner = workloads.find((w) => String(w.memberId) === String(defaultAssigneeId));
+    if (owner) selectedHackId = String(owner.hackathonId);
+  }
+  if (!selectedHackId && defaultProjectId) {
+    const proj = projects.find((p) => String(p._id) === String(defaultProjectId));
+    if (proj) selectedHackId = String(proj.hackathonId);
+  }
+  if (!selectedHackId) {
+    selectedHackId = String(activeHacks[0]._id);
+  }
+
+  openModal({
+    title: 'Create & Assign Task (Admin)',
+    subtitle: 'Assign tasks to any individual or everyone in a hackathon directly from the Command Center.',
+    size: 'lg',
+    bodyHtml: `
+      <form id="hf-adm-task-form" class="form-grid">
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="atf-hack">Hackathon</label>
+            <select id="atf-hack" class="select" required>
+              ${activeHacks
+                .map(
+                  (h) =>
+                    `<option value="${escapeHtml(h._id)}" ${
+                      String(h._id) === selectedHackId ? 'selected' : ''
+                    }>${escapeHtml(h.name)} (${escapeHtml(h.teamName)})</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="atf-project">
+              <span>Project</span>
+              <button type="button" class="btn-ghost" id="atf-quick-proj-btn" style="font-size:0.74rem;color:var(--accent-primary-bright);padding:0 4px;">+ Quick Project</button>
+            </label>
+            <select id="atf-project" class="select" required></select>
+          </div>
+        </div>
+
+        <div id="atf-inline-proj-box" style="display:none;padding:12px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border-accent);">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="atf-new-proj-name" class="input" placeholder="New project name (e.g. SHIVAR)" style="flex:1;min-width:180px;min-height:36px;" />
+            <button type="button" class="btn btn-primary btn-sm" id="atf-create-proj-now">Add Project</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="atf-title">Task / Feature Title</label>
+          <input id="atf-title" class="input" required placeholder="e.g. Build real-time GPS tracking API" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="atf-desc">Description</label>
+          <textarea id="atf-desc" class="textarea" placeholder="Scope, acceptance criteria, and deliverables…"></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="atf-prio">Priority</label>
+            <select id="atf-prio" class="select">
+              <option value="critical">Critical</option>
+              <option value="high" selected>High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="atf-status">Initial Status</label>
+            <select id="atf-status" class="select">
+              ${Object.entries(TASK_STATUS_META)
+                .map(([key, meta]) => `<option value="${key}" ${key === 'not_started' ? 'selected' : ''}>${escapeHtml(meta.label)}</option>`)
+                .join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label class="field-label" for="atf-dl">Deadline</label>
+            <input id="atf-dl" class="input" type="date" required value="${toDateInputValue(new Date(Date.now() + 2 * 86400000))}" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="atf-est">Estimated Time (Hours)</label>
+            <input id="atf-est" class="input" type="number" min="0" step="0.5" value="4" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Assign Team Members</span>
+            <button type="button" class="btn-ghost" id="atf-select-all" style="font-size:0.74rem;color:var(--accent-primary-bright);padding:0 4px;">Select Everyone</button>
+          </div>
+          <div id="atf-members-wrap" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label">Prerequisites / Dependencies</label>
+          <div id="atf-deps-wrap" style="max-height:110px;overflow-y:auto;display:flex;flex-wrap:wrap;gap:8px;padding:8px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border-subtle);"></div>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost" id="atf-cancel">Cancel</button>
+      <button type="submit" form="hf-adm-task-form" class="btn btn-primary" id="atf-save">
+        <i data-lucide="plus-circle" style="width:15px;height:15px;"></i>
+        Create & Assign Task
+      </button>
+    `,
+    onMount: (root) => {
+      const hackSel = root.querySelector('#atf-hack');
+      const projSel = root.querySelector('#atf-project');
+      const membersWrap = root.querySelector('#atf-members-wrap');
+      const depsWrap = root.querySelector('#atf-deps-wrap');
+      const inlineBox = root.querySelector('#atf-inline-proj-box');
+
+      let localProjects = [...projects];
+
+      const syncHackathonFields = (preselectProjectId = defaultProjectId, preselectMemberId = defaultAssigneeId) => {
+        const hId = hackSel.value;
+        const hProjects = localProjects.filter((p) => String(p.hackathonId) === String(hId));
+        if (hProjects.length) {
+          projSel.innerHTML = hProjects
+            .map(
+              (p) =>
+                `<option value="${escapeHtml(p._id)}" ${
+                  String(p._id) === String(preselectProjectId) ? 'selected' : ''
+                }>${escapeHtml(p.name)}</option>`
+            )
+            .join('');
+          inlineBox.style.display = 'none';
+        } else {
+          projSel.innerHTML = `<option value="">No project yet — add one below</option>`;
+          inlineBox.style.display = 'block';
+        }
+
+        const hMembers = workloads.filter(
+          (w) => String(w.hackathonId) === String(hId) && w.isActive
+        );
+        membersWrap.innerHTML = hMembers.length
+          ? hMembers
+              .map(
+                (m) => `
+              <label style="display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);cursor:pointer;font-size:0.83rem;">
+                <input type="checkbox" name="atf-assignees" value="${escapeHtml(m.memberId)}" ${
+                  String(m.memberId) === String(preselectMemberId) ? 'checked' : ''
+                } />
+                <span>${escapeHtml(m.fullName || m.firstName)}</span>
+                <span class="subtle" style="font-size:0.74rem;">(${escapeHtml(m.role)})</span>
+              </label>
+            `
+              )
+              .join('')
+          : '<span class="muted" style="font-size:0.84rem;">No active team members in this hackathon.</span>';
+
+        const hTasks = allTasks.filter((t) => String(t.hackathonId) === String(hId));
+        depsWrap.innerHTML = hTasks.length
+          ? hTasks
+              .map(
+                (t) => `
+              <label style="display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:8px;background:var(--bg-subtle);font-size:0.8rem;cursor:pointer;">
+                <input type="checkbox" name="atf-deps" value="${escapeHtml(t._id)}" />
+                <span>${escapeHtml(t.title)}</span>
+              </label>
+            `
+              )
+              .join('')
+          : '<span class="subtle" style="font-size:0.8rem;">No existing tasks in this hackathon yet.</span>';
+      };
+
+      syncHackathonFields();
+
+      hackSel.addEventListener('change', () => syncHackathonFields('', ''));
+
+      root.querySelector('#atf-quick-proj-btn').addEventListener('click', () => {
+        inlineBox.style.display = inlineBox.style.display === 'none' ? 'block' : 'none';
+      });
+
+      root.querySelector('#atf-create-proj-now').addEventListener('click', async () => {
+        const name = root.querySelector('#atf-new-proj-name').value.trim();
+        if (!name) {
+          showToast('Enter a project name.', 'warning');
+          return;
+        }
+        try {
+          const hId = hackSel.value;
+          const hackObj = activeHacks.find((h) => String(h._id) === String(hId));
+          const created = await api.post(`/api/workspaces/${hId}/projects`, {
+            name,
+            category: 'Primary Build',
+            deadline: hackObj?.mainDeadline || new Date(Date.now() + 5 * 86400000).toISOString(),
+          });
+          localProjects.unshift({ ...created, hackathonId: hId });
+          root.querySelector('#atf-new-proj-name').value = '';
+          syncHackathonFields(created._id, '');
+          showToast(`Project "${created.name}" created.`, 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      root.querySelector('#atf-select-all').addEventListener('click', () => {
+        const boxes = Array.from(root.querySelectorAll('input[name="atf-assignees"]'));
+        const allChecked = boxes.length > 0 && boxes.every((b) => b.checked);
+        boxes.forEach((b) => {
+          b.checked = !allChecked;
+        });
+      });
+
+      root.querySelector('#atf-cancel')?.addEventListener('click', closeModal);
+
+      root.querySelector('#hf-adm-task-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const hackId = hackSel.value;
+        const projectId = projSel.value;
+        if (!projectId) {
+          showToast('Please select or quick-create a project first.', 'warning');
+          return;
+        }
+        const saveBtn = root.querySelector('#atf-save');
+        saveBtn.disabled = true;
+
+        try {
+          const assignees = Array.from(root.querySelectorAll('input[name="atf-assignees"]:checked')).map(
+            (el) => el.value
+          );
+          const dependencies = Array.from(root.querySelectorAll('input[name="atf-deps"]:checked')).map(
+            (el) => el.value
+          );
+          await api.post(`/api/workspaces/${hackId}/tasks`, {
+            projectId,
+            title: root.querySelector('#atf-title').value.trim(),
+            description: root.querySelector('#atf-desc').value.trim(),
+            priority: root.querySelector('#atf-prio').value,
+            status: root.querySelector('#atf-status').value,
+            deadline: root.querySelector('#atf-dl').value,
+            estimatedHours: Number(root.querySelector('#atf-est').value || 0),
+            assignees,
+            dependencies,
+          });
+          showToast('Task created and assigned!', 'success');
+          closeModal();
+          if (onSaved) await onSaved();
+        } catch (err) {
+          showToast(err.message, 'error');
+          saveBtn.disabled = false;
+        }
+      });
+    },
+  });
+}

@@ -6,6 +6,7 @@ import {
   escapeHtml,
   formatShortDate,
   hackathonStatusBadge,
+  renderBrandLogo,
   renderHackathonLogo,
   renderIcons,
   renderRingGauge,
@@ -15,20 +16,31 @@ export async function renderLandingView(root, session) {
   root.innerHTML = `
     <div class="view-animate">
       <header class="landing-nav">
-        <div class="container landing-nav-inner">
+        <div class="landing-nav-shell">
           <a href="/" class="brand-lockup" data-nav="/">
-            <span class="brand-mark">HF</span>
+            ${renderBrandLogo(34)}
             <span class="brand-name">HACKFORGE</span>
             <span class="brand-tag">Command OS</span>
           </a>
+
+          <nav class="landing-nav-links" aria-label="Landing navigation">
+            <a href="#hackathons" class="landing-nav-pill">
+              <i data-lucide="compass" style="width:14px;height:14px;"></i>
+              Workspaces
+            </a>
+            <a href="#hackathons" class="landing-nav-pill" id="nav-pill-active">
+              <span class="pulse-dot"></span>
+              Live Arenas
+            </a>
+          </nav>
+
           <div class="landing-nav-actions">
-            <a href="#hackathons" class="btn btn-ghost btn-sm nav-hide-sm">Workspaces</a>
             ${renderThemeToggleHtml()}
             ${
               session?.isMember
-                ? `<button class="btn btn-secondary btn-sm" id="btn-resume-member">
+                ? `<button class="btn btn-secondary btn-sm nav-hide-sm" id="btn-resume-member">
                     <i data-lucide="arrow-right-circle" style="width:15px;height:15px;"></i>
-                    Resume ${escapeHtml(session.member.hackathonName)}
+                    <span>${escapeHtml(session.member.hackathonName)}</span>
                   </button>`
                 : ''
             }
@@ -36,11 +48,11 @@ export async function renderLandingView(root, session) {
               session?.isAdmin
                 ? `<button class="btn btn-primary btn-sm" id="btn-go-admin-dash">
                     <i data-lucide="shield-check" style="width:15px;height:15px;"></i>
-                    Command Center
+                    <span>Command Center</span>
                   </button>`
-                : `<button class="btn btn-secondary btn-sm" id="btn-admin-entry">
+                : `<button class="btn btn-primary btn-sm" id="btn-admin-entry">
                     <i data-lucide="lock" style="width:14px;height:14px;"></i>
-                    Admin Access
+                    <span>Admin</span>
                   </button>`
             }
           </div>
@@ -81,24 +93,28 @@ export async function renderLandingView(root, session) {
                 <span class="mono">HACKFORGE // ECOSYSTEM</span>
               </div>
             </div>
+
+            <div class="telemetry-emblem-row">
+              <img src="/assets/logo.png" alt="HACKFORGE Emblem" class="telemetry-emblem-img" />
+              <div style="min-width:0;">
+                <div style="font-family:var(--font-display);font-weight:800;font-size:1.05rem;letter-spacing:0.06em;">HACKFORGE</div>
+                <div class="mono" style="font-size:0.7rem;letter-spacing:0.16em;color:var(--accent-gold);margin-top:2px;">PLAN &bull; TRACK &bull; CONQUER</div>
+                <div class="subtle" style="font-size:0.76rem;margin-top:3px;">Centralized multi-team execution</div>
+              </div>
+            </div>
+
             <div class="telemetry-stack" id="hero-telemetry-rows">
               <div class="telemetry-row">
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span class="badge badge-accent"><i data-lucide="layers" style="width:12px;height:12px;"></i>Active Arenas</span>
-                </div>
+                <span class="badge badge-accent"><i data-lucide="layers" style="width:12px;height:12px;"></i>Active Arenas</span>
                 <strong class="mono" style="font-size:1.15rem;" id="hero-stat-total">—</strong>
               </div>
               <div class="telemetry-row">
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span class="badge badge-success"><i data-lucide="shield" style="width:12px;height:12px;"></i>Isolation Mode</span>
-                </div>
-                <span class="mono muted" style="font-size:0.84rem;">Per-Hackathon Auth</span>
+                <span class="badge badge-success"><i data-lucide="shield" style="width:12px;height:12px;"></i>Isolation Mode</span>
+                <span class="mono muted">Per-Hackathon Auth</span>
               </div>
               <div class="telemetry-row">
-                <div style="display:flex;align-items:center;gap:10px;">
-                  <span class="badge badge-cyan"><i data-lucide="git-branch" style="width:12px;height:12px;"></i>Task Engine</span>
-                </div>
-                <span class="mono muted" style="font-size:0.84rem;">DAG Dependencies + SLA</span>
+                <span class="badge badge-cyan"><i data-lucide="git-branch" style="width:12px;height:12px;"></i>Task Engine</span>
+                <span class="mono muted">DAG Dependencies + SLA</span>
               </div>
             </div>
           </div>
@@ -114,13 +130,13 @@ export async function renderLandingView(root, session) {
                 Select your hackathon to enter its dedicated team authentication portal.
               </p>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;width:min(300px,100%);">
+            <div style="display:flex;align-items:center;gap:10px;width:min(320px,100%);">
               <input
                 type="search"
                 id="landing-search"
                 class="input"
                 placeholder="Filter by hackathon, college, or team…"
-                style="min-height:38px;"
+                style="min-height:40px;"
               />
             </div>
           </div>
@@ -259,10 +275,10 @@ export async function renderLandingView(root, session) {
           <div style="display:flex;align-items:center;gap:14px;font-size:0.8rem;color:var(--text-secondary);">
             ${
               h.memberCount !== null
-                ? `<span style="display:inline-flex;align-items:center;gap:5px;"><i data-lucide="users" style="width:14px;height:14px;"></i>${h.memberCount} members</span>`
+                ? `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"><i data-lucide="users" style="width:14px;height:14px;"></i>${h.memberCount} members</span>`
                 : ''
             }
-            <span style="display:inline-flex;align-items:center;gap:5px;"><i data-lucide="calendar" style="width:14px;height:14px;"></i>${escapeHtml(formatShortDate(h.mainDeadline))}</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"><i data-lucide="calendar" style="width:14px;height:14px;"></i>${escapeHtml(formatShortDate(h.mainDeadline))}</span>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             ${h.progress !== null ? renderRingGauge(h.progress, 42, 4) : ''}

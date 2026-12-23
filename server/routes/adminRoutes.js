@@ -238,6 +238,22 @@ router.get(
           activeWorkingMembers: activeWorkingMembersCount,
         },
         hackathons: hackathonSummaries,
+        projects: projects.map((p) => {
+          const h = hackathonMap.get(String(p.hackathonId));
+          const pTasks = allEnrichedTasks.filter((t) => String(t.projectId) === String(p._id));
+          return {
+            ...p,
+            hackathonName: h?.name || 'Hackathon',
+            hackathonSlug: h?.slug || '',
+            progress: computeProjectProgress(pTasks),
+            deadlineMeta: analyzeDeadline(
+              p.deadline,
+              p.status === 'completed' ? 'completed' : 'active',
+              now
+            ),
+          };
+        }),
+        allTasks: allEnrichedTasks,
         pendingWork,
         recommendedActions,
         deadlineMonitor,
@@ -395,6 +411,21 @@ router.post(
       });
     }
 
+    // Automatically initialize primary project from ideaTitle so projects & tasks work immediately
+    let initialProject = null;
+    if (hackathon.ideaTitle) {
+      initialProject = await Project.create({
+        hackathonId: hackathon._id,
+        name: hackathon.ideaTitle,
+        description: hackathon.description || `${hackathon.ideaTitle} core deliverables`,
+        category: 'Primary Build',
+        assignedMembers: issuedCredentials.map((c) => c.memberId),
+        startDate: hackathon.startDate,
+        deadline: hackathon.mainDeadline,
+        status: 'active',
+      });
+    }
+
     await recordActivity({
       hackathonId: hackathon._id,
       actorType: 'admin',
@@ -403,13 +434,14 @@ router.post(
       entityType: 'hackathon',
       entityId: hackathon._id,
       entityTitle: hackathon.name,
-      description: `Created hackathon "${hackathon.name}" with ${issuedCredentials.length} team member(s).`,
+      description: `Created hackathon "${hackathon.name}" with ${issuedCredentials.length} team member(s)${initialProject ? ` and initial project "${initialProject.name}"` : ''}.`,
     });
 
     res.status(201).json({
       success: true,
       data: {
         hackathon,
+        initialProject,
         issuedCredentials,
       },
     });

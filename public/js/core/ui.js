@@ -75,6 +75,10 @@ export function renderHackathonLogo(h, sizePx = 48) {
   )}</div>`;
 }
 
+export function renderBrandLogo(sizePx = 36) {
+  return `<span class="brand-logo-wrap" style="width:${sizePx}px;height:${sizePx}px;"><img src="/assets/logo.png" alt="HACKFORGE" class="brand-logo-img" /></span>`;
+}
+
 export function renderRingGauge(percent = 0, size = 46, stroke = 4) {
   const pct = Math.max(0, Math.min(100, Math.round(percent)));
   const radius = (size - stroke) / 2;
@@ -83,12 +87,13 @@ export function renderRingGauge(percent = 0, size = 46, stroke = 4) {
   return `
     <div class="ring-gauge" style="width:${size}px;height:${size}px;">
       <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-        <circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="${stroke}" />
+        <circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="var(--border-subtle)" stroke-width="${stroke}" />
         <circle cx="${size / 2}" cy="${size / 2}" r="${radius}" fill="none" stroke="url(#hfRingGrad)" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" style="transition: stroke-dashoffset 0.8s cubic-bezier(0.22,1,0.36,1);" />
         <defs>
           <linearGradient id="hfRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#818cf8" />
-            <stop offset="100%" stop-color="#22d3ee" />
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="60%" stop-color="#2563eb" />
+            <stop offset="100%" stop-color="#06b6d4" />
           </linearGradient>
         </defs>
       </svg>
@@ -183,7 +188,7 @@ export function showToast(message, type = 'info', durationMs = 4200) {
     success: '#34d399',
     error: '#f87171',
     warning: '#fbbf24',
-    info: '#818cf8',
+    info: '#38bdf8',
   };
 
   const el = document.createElement('div');

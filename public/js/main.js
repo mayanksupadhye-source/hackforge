@@ -1,6 +1,6 @@
 import { api } from './core/api.js';
 import { initCommandPaletteHotkey, setCommandPaletteProvider } from './core/commandPalette.js';
-import { bindSpotlightInteraction, initAmbientCanvas } from './core/motion.js';
+import { bindSpotlightInteraction, dismissIntroSplash, initAmbientCanvas } from './core/motion.js';
 import { startNotificationPolling, stopNotificationPolling } from './core/notifications.js';
 import { navigate, parseRoute } from './core/router.js';
 import { renderLandingView } from './views/landingView.js';
@@ -88,6 +88,7 @@ async function boot() {
   initCommandPaletteHotkey();
   await refreshSession();
   await renderCurrentRoute();
+  dismissIntroSplash(950);
 
   window.addEventListener('popstate', renderCurrentRoute);
   window.addEventListener('hf:route', renderCurrentRoute);

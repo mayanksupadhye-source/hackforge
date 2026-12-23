@@ -1,71 +1,139 @@
 /* =========================================================================
-   1. LANDING PAGE — HACKATHON DISCOVERY
+   1. LANDING PAGE — FLOATING COMMAND NAVBAR & HERO SHOWCASE
    ========================================================================= */
 .landing-nav {
   position: sticky;
   top: 0;
   z-index: 40;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  background: var(--bg-nav);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 12px 16px 0;
 }
 
-.landing-nav-inner {
-  height: 68px;
+.landing-nav-shell {
+  max-width: 1320px;
+  margin: 0 auto;
+  height: 62px;
+  padding: 0 14px 0 16px;
+  border-radius: 18px;
+  background: var(--bg-nav);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md), inset 0 1px 0 var(--inset-highlight);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  position: relative;
+}
+
+.landing-nav-shell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: radial-gradient(circle, var(--accent-primary-bright), transparent 75%);
+  pointer-events: none;
+}
+
+.landing-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.landing-nav-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.landing-nav-pill:hover {
+  background: var(--bg-subtle-hover);
+  color: var(--text-primary);
 }
 
 .landing-nav-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 820px) {
+  .landing-nav-links {
+    display: none;
+  }
 }
 
 @media (max-width: 560px) {
-  .landing-nav-inner {
-    height: 60px;
+  .landing-nav {
+    padding: 8px 10px 0;
+  }
+  .landing-nav-shell {
+    height: 54px;
+    padding: 0 10px;
+    border-radius: 14px;
     gap: 8px;
   }
-  .landing-nav-actions {
-    gap: 6px;
+  .brand-name {
+    font-size: 0.92rem;
+    letter-spacing: 0.04em;
   }
   .brand-tag,
   .nav-hide-sm {
     display: none !important;
   }
+  .landing-nav-actions {
+    gap: 6px;
+  }
+  .landing-nav-actions .btn-sm {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 0.78rem;
+  }
   .theme-toggle-btn .theme-toggle-text {
     display: none;
   }
   .theme-toggle-btn {
-    width: 38px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     justify-content: center;
   }
 }
 
 .hero-section {
-  padding: 68px 0 42px;
+  padding: 52px 0 38px;
   position: relative;
 }
 
 .hero-layout {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 40px;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 38px;
   align-items: center;
 }
 
 @media (max-width: 960px) {
   .hero-layout {
     grid-template-columns: 1fr;
-    gap: 32px;
+    gap: 26px;
   }
   .hero-section {
-    padding: 42px 0 28px;
+    padding: 28px 0 22px;
   }
 }
 
@@ -77,27 +145,19 @@
   border-radius: var(--radius-full);
   background: var(--accent-glow);
   border: 1px solid var(--border-accent);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--accent-primary-bright);
-  margin-bottom: 20px;
-}
-
-.pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent-secondary);
-  box-shadow: 0 0 12px var(--accent-secondary);
-  animation: pulseBeacon 2.2s ease-in-out infinite;
+  margin-bottom: 18px;
+  max-width: 100%;
 }
 
 .hero-title {
-  font-size: clamp(2.25rem, 5vw, 3.85rem);
+  font-size: clamp(2rem, 5.2vw, 3.85rem);
   font-weight: 800;
-  line-height: 1.06;
+  line-height: 1.07;
   letter-spacing: -0.04em;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .hero-title .gradient-text {
@@ -107,11 +167,42 @@
 }
 
 .hero-subtitle {
-  font-size: 1.05rem;
+  font-size: clamp(0.95rem, 2.2vw, 1.06rem);
   color: var(--text-secondary);
-  max-width: 58ch;
+  max-width: 56ch;
   line-height: 1.65;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
+}
+
+/* Hero Logo + Telemetry Alignment */
+.telemetry-emblem-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 15% 50%, rgba(37, 99, 235, 0.22), rgba(6, 182, 212, 0.08) 70%);
+  border: 1px solid var(--border-accent);
+}
+
+.telemetry-emblem-img {
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  flex-shrink: 0;
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-secondary);
+  box-shadow: 0 0 12px var(--accent-secondary);
+  animation: pulseBeacon 2.2s ease-in-out infinite;
 }
 
 .hero-cta-row {
@@ -181,10 +272,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-radius: 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.telemetry-row > span:last-child {
+  white-space: nowrap;
+  font-size: 0.8rem;
 }
 
 /* Discovery Grid */
@@ -495,29 +592,67 @@
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.topbar-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   min-width: 0;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 @media (max-width: 640px) {
+  .shell-topbar {
+    height: 58px;
+  }
   .topbar-right {
-    gap: 6px;
+    gap: 5px;
   }
   .topbar-btn-label,
   .topbar-health-hide {
     display: none !important;
   }
   .topbar-icon-collapse {
-    width: 38px;
-    min-height: 38px;
+    width: 36px;
+    min-height: 36px;
     padding: 0;
+  }
+  .section-header-row {
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .section-header-row h2 {
+    font-size: 1.18rem !important;
+  }
+  .hack-card {
+    padding: 16px;
+    gap: 12px;
+  }
+  .hack-card-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .kpi-top {
+    font-size: 0.72rem;
+    gap: 6px;
+  }
+  .kpi-top span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 

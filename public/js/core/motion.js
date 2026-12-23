@@ -14,13 +14,13 @@ export function initAmbientCanvas() {
   const mouse = { x: -9999, y: -9999 };
   let animId = null;
 
-  let particleRgb = '165, 180, 252';
-  let lineRgb = '99, 102, 241';
+  let particleRgb = '125, 211, 252';
+  let lineRgb = '37, 99, 235';
 
   const syncThemeColors = () => {
     const styles = getComputedStyle(document.documentElement);
-    particleRgb = styles.getPropertyValue('--particle-rgb').trim() || '165, 180, 252';
-    lineRgb = styles.getPropertyValue('--particle-line-rgb').trim() || '99, 102, 241';
+    particleRgb = styles.getPropertyValue('--particle-rgb').trim() || '125, 211, 252';
+    lineRgb = styles.getPropertyValue('--particle-line-rgb').trim() || '37, 99, 235';
   };
 
   function resize() {
@@ -235,6 +235,26 @@ export function animateCounters(container) {
       el.textContent = `${target}${suffix}`;
     }
   });
+}
+
+export function dismissIntroSplash(delayMs = 1100) {
+  const splash = document.getElementById('hf-intro-splash');
+  if (!splash) return;
+  if (prefersReducedMotion()) {
+    splash.remove();
+    return;
+  }
+
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    splash.classList.add('is-dismissed');
+    setTimeout(() => splash.remove(), 600);
+  };
+
+  splash.addEventListener('click', finish, { once: true });
+  setTimeout(finish, delayMs);
 }
 
 export function animateUnlockPulse(el) {

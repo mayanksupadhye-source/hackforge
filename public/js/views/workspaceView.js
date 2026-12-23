@@ -23,6 +23,7 @@ import {
   healthBadge,
   openModal,
   priorityBadge,
+  renderBrandLogo,
   renderHackathonLogo,
   renderIcons,
   renderRingGauge,
@@ -159,7 +160,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
         <aside class="shell-sidebar" id="ws-sidebar">
           <div class="sidebar-brand">
             <a href="/" class="brand-lockup" data-nav-home>
-              <span class="brand-mark">HF</span>
+              ${renderBrandLogo(32)}
               <span class="brand-name">HACKFORGE</span>
             </a>
             ${
@@ -226,8 +227,8 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
                 <i data-lucide="menu" style="width:20px;height:20px;"></i>
               </button>
               <div style="min-width:0;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <strong style="font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <strong class="topbar-title">
                     ${escapeHtml(NAV_ITEMS.find((n) => n.id === currentTab)?.label || 'Overview')}
                   </strong>
                   <span class="topbar-health-hide">${healthBadge(snapshot.health)}</span>
@@ -413,7 +414,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
 
         ${
           pinnedAnnouncements.length
-            ? `<div class="panel-card stagger-target" style="margin-bottom:20px;border-color:rgba(99,102,241,0.3);">
+            ? `<div class="panel-card stagger-target" style="margin-bottom:20px;border-color:var(--border-accent);">
                 <div class="panel-header">
                   <div class="panel-title"><i data-lucide="megaphone" style="width:17px;height:17px;color:var(--accent-primary-bright);"></i>Team Announcements</div>
                   <button class="btn btn-ghost btn-sm" data-jump-tab="announcements">View all</button>
@@ -1222,7 +1223,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
           title: `Project: ${p.name}`,
           start: p.startDate || h.startDate,
           end: p.deadline,
-          color: 'linear-gradient(90deg, #6366f1, #22d3ee)',
+          color: 'radial-gradient(circle at 15% 50%, #38bdf8, #2563eb 70%, #06b6d4)',
         })),
         ...snapshot.tasks.map((t) => ({
           kind: 'task',
@@ -1238,7 +1239,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
               ? '#ef4444'
               : t.priority === 'high'
               ? '#f59e0b'
-              : '#6366f1',
+              : '#2563eb',
         })),
       ];
 

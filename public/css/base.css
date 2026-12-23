@@ -138,32 +138,30 @@ img {
 
 .boot-mark {
   position: relative;
-  width: 68px;
-  height: 68px;
+  width: 76px;
+  height: 76px;
   display: grid;
   place-items: center;
 }
 
 .boot-ring {
   position: absolute;
-  inset: 0;
-  border-radius: 20px;
+  inset: -4px;
+  border-radius: 22px;
   border: 2px solid transparent;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)) border-box;
+  background: conic-gradient(from 0deg, var(--accent-primary), var(--accent-primary-bright), var(--accent-gold), var(--accent-primary)) border-box;
   -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  animation: spinSlow 2.6s linear infinite;
+  animation: spinSlow 2.2s linear infinite;
 }
 
-.boot-glyph {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.25rem;
-  letter-spacing: 0.04em;
-  background: linear-gradient(135deg, #fff, var(--accent-primary-bright));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.boot-logo-img {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  object-fit: cover;
+  box-shadow: 0 8px 24px var(--accent-glow);
 }
 
 .boot-label {

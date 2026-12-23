@@ -5,6 +5,7 @@ import { bindThemeToggles, renderThemeToggleHtml } from '../core/theme.js';
 import {
   escapeHtml,
   hackathonStatusBadge,
+  renderBrandLogo,
   renderHackathonLogo,
   renderIcons,
   showToast,
@@ -21,7 +22,7 @@ export async function renderMemberLoginView(root, slugOrId, onAuthenticated) {
         <div style="display:flex;align-items:center;gap:10px;">
           ${renderThemeToggleHtml({ compact: true })}
           <span class="brand-lockup" style="font-size:0.9rem;">
-            <span class="brand-mark" style="width:28px;height:28px;font-size:0.75rem;">HF</span>
+            ${renderBrandLogo(28)}
             <span class="brand-name" style="font-size:0.9rem;">HACKFORGE</span>
           </span>
         </div>
@@ -68,7 +69,7 @@ export async function renderMemberLoginView(root, slugOrId, onAuthenticated) {
       </div>
     </div>
 
-    <div style="padding:12px 14px;border-radius:12px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.22);margin-bottom:22px;font-size:0.82rem;color:var(--text-secondary);">
+    <div style="padding:12px 14px;border-radius:12px;background:var(--accent-glow);border:1px solid var(--border-accent);margin-bottom:22px;font-size:0.82rem;color:var(--text-secondary);">
       Enter your normalized first name and the permanent access code issued for this hackathon.
     </div>
 
@@ -180,7 +181,7 @@ export function renderAdminLoginView(root, onAuthenticated) {
 
       <div class="auth-vault-card admin-vault beam-border" id="admin-vault-card">
         <div class="admin-radar-ring">
-          <i data-lucide="shield-check" style="width:26px;height:26px;color:var(--accent-primary-bright);"></i>
+          ${renderBrandLogo(48)}
         </div>
 
         <div style="text-align:center;margin-bottom:24px;">

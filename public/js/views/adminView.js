@@ -17,6 +17,7 @@ import {
   healthBadge,
   openModal,
   priorityBadge,
+  renderBrandLogo,
   renderHackathonLogo,
   renderIcons,
   renderRingGauge,
@@ -24,11 +25,12 @@ import {
   statusBadge,
   toDateInputValue,
 } from '../core/ui.js';
-import { openTaskModal } from './taskModals.js';
+import { openAdminProjectModal, openAdminTaskModal, openTaskModal } from './taskModals.js';
 
 const ADMIN_TABS = [
   { id: 'command-center', label: 'Command Center', icon: 'radar' },
-  { id: 'pending-work', label: 'Pending Work', icon: 'layers' },
+  { id: 'projects', label: 'Projects', icon: 'folder-kanban' },
+  { id: 'pending-work', label: 'Tasks & Pending', icon: 'layers' },
   { id: 'deadlines', label: 'Deadline Monitor', icon: 'calendar-clock' },
   { id: 'workloads', label: 'Team Workloads', icon: 'gauge' },
   { id: 'hackathons', label: 'All Hackathons', icon: 'trophy' },
@@ -97,6 +99,31 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
     }
   };
 
+  const openNewTaskFromAdmin = (opts = {}) => {
+    openAdminTaskModal({
+      hackathons: data.hackathons,
+      projects: data.projects || [],
+      workloads: data.workloads || [],
+      allTasks: data.allTasks || data.pendingWork || [],
+      ...opts,
+      onSaved: async () => {
+        await loadAdminData();
+        renderShell(activeTab);
+      },
+    });
+  };
+
+  const openNewProjectFromAdmin = (defaultHackathonId = '') => {
+    openAdminProjectModal({
+      hackathons: data.hackathons,
+      defaultHackathonId,
+      onSaved: async () => {
+        await loadAdminData();
+        renderShell(activeTab);
+      },
+    });
+  };
+
   const renderShell = (currentTab) => {
     const gs = data.globalStats;
 
@@ -107,7 +134,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         <aside class="shell-sidebar" id="ad-sidebar">
           <div class="sidebar-brand">
             <a href="/" class="brand-lockup" data-ad-home>
-              <span class="brand-mark">HF</span>
+              ${renderBrandLogo(32)}
               <span class="brand-name">HACKFORGE</span>
             </a>
             <span class="badge badge-accent" style="font-size:0.65rem;">ADMIN</span>
@@ -125,6 +152,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
             <div class="nav-section-label">Ecosystem Control</div>
             ${ADMIN_TABS.map((item) => {
               let badge = '';
+              if (item.id === 'projects') badge = gs.totalProjects;
               if (item.id === 'pending-work') badge = gs.pendingTasks;
               if (item.id === 'deadlines') badge = gs.overdueTasks + (data.deadlineMonitor.dueToday?.length || 0);
               if (item.id === 'hackathons') badge = gs.totalHackathons;
@@ -155,7 +183,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
               <button class="btn btn-ghost btn-icon mobile-menu-btn" id="ad-mobile-menu" aria-label="Open menu">
                 <i data-lucide="menu" style="width:20px;height:20px;"></i>
               </button>
-              <strong style="font-size:0.96rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(
+              <strong class="topbar-title">${escapeHtml(
                 ADMIN_TABS.find((t) => t.id === currentTab)?.label || 'Command Center'
               )}</strong>
             </div>
@@ -165,9 +193,13 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
                 <i data-lucide="search" style="width:14px;height:14px;"></i>
                 <span class="topbar-btn-label">⌘K</span>
               </button>
-              <button class="btn btn-secondary btn-sm topbar-icon-collapse" id="ad-run-sweep" title="Check approaching & overdue deadlines" aria-label="Check Deadlines">
+              <button class="btn btn-secondary btn-sm topbar-icon-collapse" id="ad-top-add-task" aria-label="Add Task">
+                <i data-lucide="check-square" style="width:14px;height:14px;"></i>
+                <span class="topbar-btn-label">Add Task</span>
+              </button>
+              <button class="btn btn-secondary btn-sm topbar-icon-collapse nav-hide-sm" id="ad-run-sweep" title="Check approaching & overdue deadlines" aria-label="Check Deadlines">
                 <i data-lucide="bell-ring" style="width:14px;height:14px;"></i>
-                <span class="topbar-btn-label">Check Deadlines</span>
+                <span class="topbar-btn-label">Deadlines</span>
               </button>
               <button class="btn btn-primary btn-sm topbar-icon-collapse" id="ad-top-create" aria-label="New Hackathon">
                 <i data-lucide="plus" style="width:15px;height:15px;"></i>
@@ -184,10 +216,10 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         <nav class="mobile-bottom-nav" aria-label="Admin quick navigation">
           ${[
             { id: 'command-center', label: 'Center', icon: 'radar' },
-            { id: 'pending-work', label: 'Pending', icon: 'layers' },
-            { id: 'hackathons', label: 'Hackathons', icon: 'trophy' },
-            { id: 'credentials', label: 'Keys', icon: 'key-round' },
-            { id: 'create', label: 'Create', icon: 'plus-circle' },
+            { id: 'projects', label: 'Projects', icon: 'folder-kanban' },
+            { id: 'pending-work', label: 'Tasks', icon: 'layers' },
+            { id: 'workloads', label: 'Team', icon: 'gauge' },
+            { id: 'hackathons', label: 'Events', icon: 'trophy' },
           ]
             .map(
               (m) => `
@@ -248,6 +280,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       })),
     ]);
 
+    root.querySelector('#ad-top-add-task')?.addEventListener('click', () => openNewTaskFromAdmin());
     root.querySelector('#ad-top-create')?.addEventListener('click', () => {
       window.history.pushState({}, '', '/admin/create');
       renderShell('create');
@@ -291,10 +324,25 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
 
     if (currentTab === 'command-center') {
       bodyEl.innerHTML = `
+        <div class="section-header-row" style="margin-bottom:18px;">
+          <div>
+            <h2 style="font-size:1.35rem;font-weight:800;">Global Command Overview</h2>
+            <p class="muted" style="font-size:0.86rem;">Manage hackathons, projects, and assign tasks to any member from one place.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="cc-new-project">
+              <i data-lucide="folder-plus" style="width:15px;height:15px;"></i> New Project
+            </button>
+            <button class="btn btn-primary btn-sm" id="cc-new-task">
+              <i data-lucide="plus-circle" style="width:15px;height:15px;"></i> Add Task
+            </button>
+          </div>
+        </div>
+
         <div class="kpi-grid">
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Total Hackathons</span><i data-lucide="trophy" style="width:15px;height:15px;color:var(--accent-primary-bright);"></i></div><div class="kpi-value" data-count-to="${gs.totalHackathons}">${gs.totalHackathons}</div><div class="subtle" style="font-size:0.75rem;">${gs.activeHackathons} active · ${gs.completedHackathons} completed</div></div>
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Active Members</span><i data-lucide="users" style="width:15px;height:15px;color:var(--accent-secondary);"></i></div><div class="kpi-value" data-count-to="${gs.totalMembers}">${gs.totalMembers}</div><div class="subtle" style="font-size:0.75rem;">${gs.activeWorkingMembers} working right now</div></div>
-          <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Projects</span><i data-lucide="folder-kanban" style="width:15px;height:15px;color:var(--accent-violet);"></i></div><div class="kpi-value" data-count-to="${gs.totalProjects}">${gs.totalProjects}</div><div class="subtle" style="font-size:0.75rem;">${gs.totalTasks} total tasks</div></div>
+          <div class="kpi-card spotlight-card stagger-target" style="cursor:pointer;" data-jump-ad="projects"><div class="kpi-top"><span>Projects</span><i data-lucide="folder-kanban" style="width:15px;height:15px;color:var(--accent-primary-bright);"></i></div><div class="kpi-value" data-count-to="${gs.totalProjects}">${gs.totalProjects}</div><div class="subtle" style="font-size:0.75rem;">${gs.totalTasks} total tasks</div></div>
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Pending Tasks</span><i data-lucide="clock" style="width:15px;height:15px;color:var(--status-warning);"></i></div><div class="kpi-value" data-count-to="${gs.pendingTasks}">${gs.pendingTasks}</div><div class="subtle" style="font-size:0.75rem;">${gs.inProgressTasks} in progress · ${gs.dueThisWeek} due this week</div></div>
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Completed</span><i data-lucide="check-circle-2" style="width:15px;height:15px;color:var(--status-success);"></i></div><div class="kpi-value" style="color:var(--status-success);" data-count-to="${gs.completedTasks}">${gs.completedTasks}</div><div class="subtle" style="font-size:0.75rem;">${gs.totalTasks ? Math.round((gs.completedTasks / gs.totalTasks) * 100) : 0}% global rate</div></div>
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Overdue & Blocked</span><i data-lucide="alert-octagon" style="width:15px;height:15px;color:var(--status-danger);"></i></div><div class="kpi-value" style="color:${gs.overdueTasks ? 'var(--status-danger)' : 'inherit'};" data-count-to="${gs.overdueTasks}">${gs.overdueTasks}</div><div class="subtle" style="font-size:0.75rem;">${gs.blockedTasks} blocked · ${gs.criticalTasks} critical</div></div>
@@ -435,11 +483,18 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         </div>
       `;
 
+      bodyEl.querySelector('#cc-new-task')?.addEventListener('click', () => openNewTaskFromAdmin());
+      bodyEl.querySelector('#cc-new-project')?.addEventListener('click', () => openNewProjectFromAdmin());
       bodyEl.querySelectorAll('[data-jump-ad]').forEach((b) =>
         b.addEventListener('click', () => renderShell(b.dataset.jumpAd))
       );
       bodyEl.querySelectorAll('[data-open-ws]').forEach((b) =>
         b.addEventListener('click', () => navigate(`/h/${b.dataset.openWs}/overview`))
+      );
+      bodyEl.querySelectorAll('[data-hack-add-task]').forEach((b) =>
+        b.addEventListener('click', () =>
+          openNewTaskFromAdmin({ defaultHackathonId: b.dataset.hackAddTask })
+        )
       );
       bodyEl.querySelectorAll('[data-open-cc-task]').forEach((el) =>
         el.addEventListener('click', () => {
@@ -458,6 +513,88 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
           }
           if (hack) navigate(`/h/${hack.slug}/overview`);
         })
+      );
+    }
+
+    if (currentTab === 'projects') {
+      const adminProjects = data.projects || [];
+      bodyEl.innerHTML = `
+        <div class="section-header-row">
+          <div>
+            <h2 style="font-size:1.35rem;font-weight:800;">All Projects (${adminProjects.length})</h2>
+            <p class="muted" style="font-size:0.86rem;">Projects across every hackathon. Add tasks directly to any project.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="adm-proj-add-task">
+              <i data-lucide="plus" style="width:15px;height:15px;"></i> Add Task
+            </button>
+            <button class="btn btn-primary btn-sm" id="adm-proj-create">
+              <i data-lucide="folder-plus" style="width:15px;height:15px;"></i> New Project
+            </button>
+          </div>
+        </div>
+
+        ${
+          adminProjects.length
+            ? `<div class="hackathon-grid">
+                ${adminProjects
+                  .map(
+                    (p, idx) => `
+                  <div class="surface-card spotlight-card stagger-target" style="padding:20px;display:flex;flex-direction:column;gap:14px;--stagger-i:${idx};">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+                      <div style="min-width:0;">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
+                          <span class="badge badge-accent">${escapeHtml(p.hackathonName)}</span>
+                          <span class="badge badge-cyan">${escapeHtml(p.category || 'Project')}</span>
+                        </div>
+                        <h3 style="font-size:1.15rem;font-weight:700;">${escapeHtml(p.name)}</h3>
+                      </div>
+                      ${renderRingGauge(p.progress?.completionPercentage || 0, 48, 4)}
+                    </div>
+                    <p class="muted" style="font-size:0.85rem;line-height:1.5;">${escapeHtml(p.description || 'Core project workspace ready for task assignment.')}</p>
+                    <div>
+                      <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:5px;">
+                        <span class="subtle">${p.progress?.completedTasks || 0}/${p.progress?.totalTasks || 0} tasks done</span>
+                        <span class="mono">${p.progress?.weightedProgressPercentage || 0}% effort</span>
+                      </div>
+                      <div class="progress-track"><div class="progress-fill" style="width:${p.progress?.completionPercentage || 0}%;"></div></div>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-subtle);margin-top:auto;">
+                      ${deadlineBadge(p.deadlineMeta)}
+                      <div style="display:flex;gap:6px;">
+                        <button class="btn btn-primary btn-sm" data-proj-add-task="${escapeHtml(p._id)}" data-proj-hack="${escapeHtml(p.hackathonId)}">
+                          <i data-lucide="plus" style="width:14px;height:14px;"></i> Add Task
+                        </button>
+                        <button class="btn btn-secondary btn-sm" data-open-ws="${escapeHtml(p.hackathonSlug)}">Workspace</button>
+                      </div>
+                    </div>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>`
+            : `<div class="empty-state">
+                <div class="empty-icon"><i data-lucide="folder-kanban"></i></div>
+                <h3>No projects yet</h3>
+                <p class="muted">Create your first project inside any hackathon to organize tasks and deadlines.</p>
+                <button class="btn btn-primary btn-sm" id="adm-proj-empty-create">Create Project</button>
+              </div>`
+        }
+      `;
+
+      bodyEl.querySelector('#adm-proj-create')?.addEventListener('click', () => openNewProjectFromAdmin());
+      bodyEl.querySelector('#adm-proj-empty-create')?.addEventListener('click', () => openNewProjectFromAdmin());
+      bodyEl.querySelector('#adm-proj-add-task')?.addEventListener('click', () => openNewTaskFromAdmin());
+      bodyEl.querySelectorAll('[data-proj-add-task]').forEach((btn) =>
+        btn.addEventListener('click', () =>
+          openNewTaskFromAdmin({
+            defaultHackathonId: btn.dataset.projHack,
+            defaultProjectId: btn.dataset.projAddTask,
+          })
+        )
+      );
+      bodyEl.querySelectorAll('[data-open-ws]').forEach((b) =>
+        b.addEventListener('click', () => navigate(`/h/${b.dataset.openWs}/projects`))
       );
     }
 
@@ -568,6 +705,9 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
             <h2 style="font-size:1.35rem;font-weight:800;">Pending Work Across Hackathons (${data.pendingWork.length})</h2>
             <p class="muted" style="font-size:0.86rem;">Unified unfinished deliverables across every active hackathon. Click any row to inspect or update.</p>
           </div>
+          <button class="btn btn-primary btn-sm" id="pw-add-task-btn">
+            <i data-lucide="plus" style="width:15px;height:15px;"></i> Add Task
+          </button>
         </div>
 
         <div class="toolbar">
@@ -618,6 +758,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         <div id="ad-pending-table-wrap"></div>
       `;
 
+      bodyEl.querySelector('#pw-add-task-btn')?.addEventListener('click', () => openNewTaskFromAdmin());
       bodyEl.querySelector('#pw-hack').addEventListener('change', (e) => {
         pendingFilter.hackathonId = e.target.value;
         renderPendingTable();
@@ -737,8 +878,11 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         <div class="section-header-row">
           <div>
             <h2 style="font-size:1.35rem;font-weight:800;">Global Team Workloads</h2>
-            <p class="muted" style="font-size:0.86rem;">Monitor member bandwidth across hackathons and redistribute pending tasks.</p>
+            <p class="muted" style="font-size:0.86rem;">Assign new tasks directly to any team member, monitor bandwidth, or redistribute work.</p>
           </div>
+          <button class="btn btn-primary btn-sm" id="wl-add-task-btn">
+            <i data-lucide="plus" style="width:15px;height:15px;"></i> Assign New Task
+          </button>
         </div>
         ${
           data.workloads.length
@@ -748,7 +892,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
                     (w, idx) => `
                   <div class="surface-card spotlight-card stagger-target" style="padding:20px;--stagger-i:${idx};display:flex;flex-direction:column;gap:12px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                      <div>
+                      <div style="min-width:0;">
                         <strong style="font-size:1rem;">${escapeHtml(w.fullName || w.firstName)}</strong>
                         <div class="subtle" style="font-size:0.76rem;">${escapeHtml(w.hackathonName)} · ${escapeHtml(w.role)}</div>
                       </div>
@@ -764,9 +908,14 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
                       <div><div class="mono" style="font-weight:700;">${w.estimatedHoursRemaining}h</div><div class="subtle" style="font-size:0.68rem;">Est. Left</div></div>
                       <div><div class="mono" style="font-weight:700;color:${w.overdueCount ? 'var(--status-danger)' : 'inherit'};">${w.overdueCount}</div><div class="subtle" style="font-size:0.68rem;">Overdue</div></div>
                     </div>
-                    <button class="btn btn-secondary btn-sm" data-redistribute-member="${escapeHtml(w.memberId)}" data-redistribute-hack="${escapeHtml(w.hackathonId)}">
-                      Redistribute Tasks
-                    </button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;">
+                      <button class="btn btn-primary btn-sm" style="flex:1;" data-assign-member="${escapeHtml(w.memberId)}" data-assign-hack="${escapeHtml(w.hackathonId)}">
+                        <i data-lucide="plus" style="width:14px;height:14px;"></i> Assign Task
+                      </button>
+                      <button class="btn btn-secondary btn-sm" style="flex:1;" data-redistribute-member="${escapeHtml(w.memberId)}" data-redistribute-hack="${escapeHtml(w.hackathonId)}">
+                        Redistribute
+                      </button>
+                    </div>
                   </div>
                 `
                   )
@@ -775,6 +924,16 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
             : `<div class="empty-state"><p class="muted">No team members provisioned yet.</p></div>`
         }
       `;
+
+      bodyEl.querySelector('#wl-add-task-btn')?.addEventListener('click', () => openNewTaskFromAdmin());
+      bodyEl.querySelectorAll('[data-assign-member]').forEach((btn) =>
+        btn.addEventListener('click', () =>
+          openNewTaskFromAdmin({
+            defaultHackathonId: btn.dataset.assignHack,
+            defaultAssigneeId: btn.dataset.assignMember,
+          })
+        )
+      );
 
       bodyEl.querySelectorAll('[data-redistribute-member]').forEach((btn) =>
         btn.addEventListener('click', () => {
@@ -874,6 +1033,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border-subtle);margin-top:auto;">
                       <button class="btn btn-primary btn-sm" data-open-ws="${escapeHtml(h.slug)}">Open Workspace</button>
+                      <button class="btn btn-secondary btn-sm" data-hack-add-task="${escapeHtml(h._id)}">+ Task</button>
                       <button class="btn btn-secondary btn-sm" data-manage-creds="${escapeHtml(h._id)}">Credentials</button>
                       ${
                         h.status !== 'archived'
@@ -894,6 +1054,11 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       bodyEl.querySelector('#hacks-create-btn').addEventListener('click', () => renderShell('create'));
       bodyEl.querySelectorAll('[data-open-ws]').forEach((b) =>
         b.addEventListener('click', () => navigate(`/h/${b.dataset.openWs}/overview`))
+      );
+      bodyEl.querySelectorAll('[data-hack-add-task]').forEach((b) =>
+        b.addEventListener('click', () =>
+          openNewTaskFromAdmin({ defaultHackathonId: b.dataset.hackAddTask })
+        )
       );
       bodyEl.querySelectorAll('[data-manage-creds]').forEach((b) =>
         b.addEventListener('click', () => renderShell('credentials'))
