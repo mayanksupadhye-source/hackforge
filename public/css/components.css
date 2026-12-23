@@ -779,9 +779,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 7px 0;
+    padding: 8px 0;
     border-bottom: 1px solid var(--border-subtle);
     text-align: right;
+    min-width: 0;
+  }
+  .data-table.mobile-cards td > div {
+    min-width: 0;
+    text-align: right;
+  }
+  .data-table.mobile-cards td[data-label="Hackathon"] > div,
+  .data-table.mobile-cards td[data-label="Member"] > div {
+    text-align: left;
+    flex: 1;
   }
   .data-table.mobile-cards td:last-child {
     border-bottom: none;

@@ -29,12 +29,28 @@
     <div class="ambient-orb orb-3"></div>
   </div>
 
-  <!-- Cinematic Initial Brand Reveal -->
+  <!-- Cinematic Forge Ignition Intro -->
   <div id="hf-intro-splash" class="intro-splash" aria-hidden="true">
+    <canvas id="intro-spark-canvas" class="intro-spark-canvas"></canvas>
     <div class="intro-core">
       <div class="intro-shockwave"></div>
-      <div class="intro-orbit intro-orbit-outer"></div>
-      <div class="intro-orbit intro-orbit-inner"></div>
+      <div class="intro-shockwave intro-shockwave-2"></div>
+      <svg class="intro-gyro-svg" viewBox="0 0 220 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="introRingBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="55%" stop-color="#2563eb" />
+            <stop offset="100%" stop-color="#06b6d4" />
+          </linearGradient>
+          <linearGradient id="introRingGold" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f59e0b" />
+            <stop offset="100%" stop-color="#38bdf8" />
+          </linearGradient>
+        </defs>
+        <circle cx="110" cy="110" r="102" fill="none" stroke="url(#introRingBlue)" stroke-width="2" stroke-dasharray="48 16 14 16" class="gyro-spin-cw" />
+        <circle cx="110" cy="110" r="88" fill="none" stroke="url(#introRingGold)" stroke-width="1.6" stroke-dasharray="28 22" class="gyro-spin-ccw" />
+        <circle cx="110" cy="110" r="76" fill="none" stroke="rgba(56, 189, 248, 0.25)" stroke-width="1" />
+      </svg>
       <div class="intro-logo-frame">
         <img src="/assets/logo.png" alt="HACKFORGE Logo" class="intro-logo-img" />
       </div>

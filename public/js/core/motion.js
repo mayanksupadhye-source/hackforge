@@ -128,8 +128,8 @@ export function bindSpotlightInteraction() {
         if (!reduced && rect.width > 120 && rect.height > 80) {
           const nx = (x / rect.width - 0.5) * 2;
           const ny = (y / rect.height - 0.5) * 2;
-          card.style.setProperty('--tilt-x', `${(-ny * 3.1).toFixed(2)}deg`);
-          card.style.setProperty('--tilt-y', `${(nx * 3.1).toFixed(2)}deg`);
+          card.style.setProperty('--tilt-x', `${(-ny * 3.2).toFixed(2)}deg`);
+          card.style.setProperty('--tilt-y', `${(nx * 3.2).toFixed(2)}deg`);
         }
       }
 
@@ -137,8 +137,8 @@ export function bindSpotlightInteraction() {
         const magBtn = e.target.closest?.('.btn-primary, .btn-secondary');
         if (magBtn && !magBtn.disabled) {
           const r = magBtn.getBoundingClientRect();
-          const mx = ((e.clientX - r.left) / r.width - 0.5) * 6;
-          const my = ((e.clientY - r.top) / r.height - 0.5) * 4;
+          const mx = ((e.clientX - r.left) / r.width - 0.5) * 7;
+          const my = ((e.clientY - r.top) / r.height - 0.5) * 5;
           magBtn.style.setProperty('--mag-x', `${mx.toFixed(1)}px`);
           magBtn.style.setProperty('--mag-y', `${my.toFixed(1)}px`);
         }
@@ -163,6 +163,19 @@ export function bindSpotlightInteraction() {
     },
     true
   );
+
+  // Kinetic shockwave ripple on button / card clicks
+  document.addEventListener('pointerdown', (e) => {
+    if (reduced) return;
+    const target = e.target.closest?.('.btn, .hack-card, .landing-nav-pill');
+    if (!target) return;
+    const rip = document.createElement('span');
+    rip.className = 'hf-ripple';
+    rip.style.left = `${e.clientX}px`;
+    rip.style.top = `${e.clientY}px`;
+    document.body.appendChild(rip);
+    setTimeout(() => rip.remove(), 580);
+  });
 }
 
 export function animateStagger(container, selector = '.stagger-target') {
@@ -237,7 +250,7 @@ export function animateCounters(container) {
   });
 }
 
-export function dismissIntroSplash(delayMs = 1100) {
+export function dismissIntroSplash(delayMs = 1350) {
   const splash = document.getElementById('hf-intro-splash');
   if (!splash) return;
   if (prefersReducedMotion()) {
@@ -245,12 +258,64 @@ export function dismissIntroSplash(delayMs = 1100) {
     return;
   }
 
+  // Forge spark particle burst around the central logo
+  const sparkCanvas = document.getElementById('intro-spark-canvas');
+  let sparkRaf = null;
+  if (sparkCanvas) {
+    const ctx = sparkCanvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    sparkCanvas.width = w * dpr;
+    sparkCanvas.height = h * dpr;
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cx = w / 2;
+      const cy = h / 2 - 24;
+      const sparks = Array.from({ length: 46 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 4.4 + 1.4;
+        return {
+          x: cx + Math.cos(angle) * 26,
+          y: cy + Math.sin(angle) * 26,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: Math.random() * 2.6 + 1,
+          life: 1,
+          decay: Math.random() * 0.018 + 0.012,
+          color: Math.random() > 0.25 ? '56, 189, 248' : '245, 158, 11',
+        };
+      });
+
+      const drawSparks = () => {
+        ctx.clearRect(0, 0, w, h);
+        let alive = false;
+        for (const s of sparks) {
+          if (s.life <= 0) continue;
+          alive = true;
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vx *= 0.982;
+          s.vy *= 0.982;
+          s.life -= s.decay;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${s.color}, ${Math.max(0, s.life)})`;
+          ctx.fill();
+        }
+        if (alive) sparkRaf = requestAnimationFrame(drawSparks);
+      };
+      sparkRaf = requestAnimationFrame(drawSparks);
+    }
+  }
+
   let done = false;
   const finish = () => {
     if (done) return;
     done = true;
+    if (sparkRaf) cancelAnimationFrame(sparkRaf);
     splash.classList.add('is-dismissed');
-    setTimeout(() => splash.remove(), 600);
+    setTimeout(() => splash.remove(), 750);
   };
 
   splash.addEventListener('click', finish, { once: true });

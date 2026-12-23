@@ -24,7 +24,7 @@
 }
 
 /* =========================================================================
-   CINEMATIC INITIAL INTRO SPLASH (LOGO + ORBITAL FORGE REVEAL)
+   CINEMATIC INITIAL INTRO SPLASH (GYRO RINGS + FORGE SPARKS + LOGO)
    ========================================================================= */
 .intro-splash {
   position: fixed;
@@ -34,69 +34,105 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 22px;
   padding: 24px;
   background:
-    radial-gradient(circle at 50% 42%, rgba(37, 99, 235, 0.28), transparent 52%),
-    radial-gradient(circle at 20% 80%, rgba(6, 182, 212, 0.18), transparent 46%),
-    radial-gradient(circle at 80% 20%, rgba(245, 158, 11, 0.10), transparent 44%),
+    radial-gradient(circle at 50% 44%, rgba(37, 99, 235, 0.34), transparent 52%),
+    radial-gradient(circle at 18% 82%, rgba(6, 182, 212, 0.22), transparent 46%),
+    radial-gradient(circle at 82% 18%, rgba(245, 158, 11, 0.12), transparent 44%),
     var(--bg-void);
-  backdrop-filter: blur(24px);
-  transition: opacity 0.55s var(--ease-spring), transform 0.55s var(--ease-spring), visibility 0.55s;
+  backdrop-filter: blur(26px);
+  clip-path: circle(150vmax at 50% 50%);
+  transition: clip-path 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.52s ease, visibility 0.72s;
 }
 
 .intro-splash.is-dismissed {
+  clip-path: circle(0px at 50% 45%);
   opacity: 0;
-  transform: scale(1.04);
   visibility: hidden;
+  pointer-events: none;
+}
+
+.intro-spark-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
 .intro-core {
   position: relative;
-  width: 148px;
-  height: 148px;
+  width: 190px;
+  height: 190px;
   display: grid;
   place-items: center;
 }
 
+.intro-gyro-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gyro-spin-cw {
+  transform-origin: 110px 110px;
+  animation: spinSlow 4.8s linear infinite;
+}
+
+.gyro-spin-ccw {
+  transform-origin: 110px 110px;
+  animation: spinSlow 3.4s linear infinite reverse;
+}
+
 .intro-shockwave {
   position: absolute;
-  inset: -16px;
+  inset: 12px;
   border-radius: 50%;
-  border: 1.5px solid rgba(56, 189, 248, 0.45);
-  animation: introShockwave 1.35s var(--ease-spring) infinite;
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
+  animation: introShockwave 1.5s var(--ease-spring) infinite;
 }
 
-.intro-orbit {
-  position: absolute;
-  border-radius: 50%;
-  border: 2px solid transparent;
-}
-
-.intro-orbit-outer {
-  inset: -10px;
-  border-top-color: #38bdf8;
-  border-right-color: #2563eb;
-  animation: spinSlow 2.2s linear infinite;
-}
-
-.intro-orbit-inner {
-  inset: -2px;
-  border-bottom-color: #f59e0b;
-  border-left-color: #06b6d4;
-  animation: spinSlow 1.6s linear infinite reverse;
+.intro-shockwave-2 {
+  animation-delay: 0.55s;
+  border-color: rgba(245, 158, 11, 0.38);
 }
 
 .intro-logo-frame {
-  width: 124px;
-  height: 124px;
-  border-radius: 28px;
+  width: 128px;
+  height: 128px;
+  border-radius: 30px;
   padding: 4px;
-  background: radial-gradient(circle at 30% 20%, rgba(56, 189, 248, 0.5), rgba(37, 99, 235, 0.25) 60%, rgba(245, 158, 11, 0.35));
-  box-shadow: 0 20px 60px rgba(37, 99, 235, 0.45), 0 0 36px rgba(56, 189, 248, 0.25);
-  animation: introLogoPop 0.72s var(--ease-spring) both;
+  background: radial-gradient(circle at 28% 18%, #38bdf8, #2563eb 62%, #f59e0b 100%);
+  box-shadow:
+    0 24px 70px rgba(37, 99, 235, 0.55),
+    0 0 42px rgba(56, 189, 248, 0.34);
+  animation: introLogoPop 0.78s var(--ease-spring) both;
   overflow: hidden;
+  position: relative;
+  z-index: 2;
+}
+
+/* Click Shockwave Ripple */
+.hf-ripple {
+  position: fixed;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  margin-top: -6px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 250;
+  border: 2px solid rgba(56, 189, 248, 0.75);
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28), transparent 70%);
+  animation: clickRippleExpand 0.55s var(--ease-spring) forwards;
+}
+
+@keyframes clickRippleExpand {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(9); opacity: 0; }
 }
 
 .intro-logo-img {

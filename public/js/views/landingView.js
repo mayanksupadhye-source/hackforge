@@ -94,19 +94,29 @@ export async function renderLandingView(root, session) {
               </div>
             </div>
 
-            <div class="telemetry-emblem-row">
-              <img src="/assets/logo.png" alt="HACKFORGE Emblem" class="telemetry-emblem-img" />
-              <div style="min-width:0;">
-                <div style="font-family:var(--font-display);font-weight:800;font-size:1.05rem;letter-spacing:0.06em;">HACKFORGE</div>
-                <div class="mono" style="font-size:0.7rem;letter-spacing:0.16em;color:var(--accent-gold);margin-top:2px;">PLAN &bull; TRACK &bull; CONQUER</div>
-                <div class="subtle" style="font-size:0.76rem;margin-top:3px;">Centralized multi-team execution</div>
+            <div class="orbital-forge-stage">
+              <div class="orbital-ring ring-outer">
+                <span class="orbital-sat sat-1" title="Hackathons"><i data-lucide="trophy" style="width:13px;height:13px;"></i></span>
+                <span class="orbital-sat sat-2" title="Tasks"><i data-lucide="check-square" style="width:13px;height:13px;"></i></span>
               </div>
+              <div class="orbital-ring ring-inner">
+                <span class="orbital-sat sat-3" title="Teams"><i data-lucide="users" style="width:13px;height:13px;"></i></span>
+                <span class="orbital-sat sat-4" title="Launches"><i data-lucide="rocket" style="width:13px;height:13px;"></i></span>
+              </div>
+              <div class="orbital-center-emblem">
+                <img src="/assets/logo.png" alt="HACKFORGE Emblem" class="orbital-center-img" />
+              </div>
+            </div>
+
+            <div style="text-align:center;margin-bottom:14px;">
+              <div style="font-family:var(--font-display);font-weight:800;font-size:1.08rem;letter-spacing:0.1em;">HACKFORGE</div>
+              <div class="mono" style="font-size:0.68rem;letter-spacing:0.2em;color:var(--accent-gold);margin-top:2px;">PLAN &bull; TRACK &bull; CONQUER</div>
             </div>
 
             <div class="telemetry-stack" id="hero-telemetry-rows">
               <div class="telemetry-row">
                 <span class="badge badge-accent"><i data-lucide="layers" style="width:12px;height:12px;"></i>Active Arenas</span>
-                <strong class="mono" style="font-size:1.15rem;" id="hero-stat-total">—</strong>
+                <strong class="mono" style="font-size:1.1rem;" id="hero-stat-total">—</strong>
               </div>
               <div class="telemetry-row">
                 <span class="badge badge-success"><i data-lucide="shield" style="width:12px;height:12px;"></i>Isolation Mode</span>
@@ -114,7 +124,7 @@ export async function renderLandingView(root, session) {
               </div>
               <div class="telemetry-row">
                 <span class="badge badge-cyan"><i data-lucide="git-branch" style="width:12px;height:12px;"></i>Task Engine</span>
-                <span class="mono muted">DAG Dependencies + SLA</span>
+                <span class="mono muted">DAG Dependencies</span>
               </div>
             </div>
           </div>

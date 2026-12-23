@@ -67,6 +67,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
   }
 
   const activeTab = ADMIN_TABS.some((t) => t.id === tab) ? tab : 'command-center';
+  let currentAdminTab = activeTab;
 
   const pendingFilter = {
     hackathonId: '',
@@ -91,7 +92,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         isAdmin: true,
         onSaved: async () => {
           await loadAdminData();
-          renderShell(activeTab);
+          renderShell(currentAdminTab);
         },
       });
     } catch (err) {
@@ -108,7 +109,7 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       ...opts,
       onSaved: async () => {
         await loadAdminData();
-        renderShell(activeTab);
+        renderShell(currentAdminTab);
       },
     });
   };
@@ -119,12 +120,13 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       defaultHackathonId,
       onSaved: async () => {
         await loadAdminData();
-        renderShell(activeTab);
+        renderShell(currentAdminTab);
       },
     });
   };
 
   const renderShell = (currentTab) => {
+    currentAdminTab = currentTab;
     const gs = data.globalStats;
 
     root.innerHTML = `
@@ -494,6 +496,11 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       bodyEl.querySelectorAll('[data-hack-add-task]').forEach((b) =>
         b.addEventListener('click', () =>
           openNewTaskFromAdmin({ defaultHackathonId: b.dataset.hackAddTask })
+        )
+      );
+      bodyEl.querySelectorAll('[data-hack-add-proj]').forEach((b) =>
+        b.addEventListener('click', () =>
+          openNewProjectFromAdmin(b.dataset.hackAddProj)
         )
       );
       bodyEl.querySelectorAll('[data-open-cc-task]').forEach((el) =>
@@ -1030,10 +1037,13 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
                       ${hackathonStatusBadge(h.status)}
                       ${healthBadge(h.health)}
                       ${deadlineBadge(h.deadlineMeta)}
+                      <span class="badge badge-neutral">${h.projectCount || 0} Project(s)</span>
+                      <span class="badge badge-neutral">${h.memberCount || 0} Member(s)</span>
                     </div>
                     <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border-subtle);margin-top:auto;">
                       <button class="btn btn-primary btn-sm" data-open-ws="${escapeHtml(h.slug)}">Open Workspace</button>
                       <button class="btn btn-secondary btn-sm" data-hack-add-task="${escapeHtml(h._id)}">+ Task</button>
+                      <button class="btn btn-secondary btn-sm" data-hack-add-proj="${escapeHtml(h._id)}">+ Project</button>
                       <button class="btn btn-secondary btn-sm" data-manage-creds="${escapeHtml(h._id)}">Credentials</button>
                       ${
                         h.status !== 'archived'
@@ -1058,6 +1068,11 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       bodyEl.querySelectorAll('[data-hack-add-task]').forEach((b) =>
         b.addEventListener('click', () =>
           openNewTaskFromAdmin({ defaultHackathonId: b.dataset.hackAddTask })
+        )
+      );
+      bodyEl.querySelectorAll('[data-hack-add-proj]').forEach((b) =>
+        b.addEventListener('click', () =>
+          openNewProjectFromAdmin(b.dataset.hackAddProj)
         )
       );
       bodyEl.querySelectorAll('[data-manage-creds]').forEach((b) =>

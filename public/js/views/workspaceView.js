@@ -111,6 +111,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
   const isAdmin = Boolean(session?.isAdmin);
   const currentMemberId = session?.member?.memberId || null;
   const activeTab = NAV_ITEMS.some((n) => n.id === tab) ? tab : 'overview';
+  let currentWorkspaceTab = activeTab;
 
   const uiState = {
     taskViewMode: 'kanban', // 'kanban' | 'list'
@@ -122,7 +123,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
     sortBy: 'urgency',
   };
 
-  const refreshAndRenderTab = async (nextTab = activeTab) => {
+  const refreshAndRenderTab = async (nextTab = currentWorkspaceTab) => {
     snapshot = await api.get(`/api/workspaces/${hackathonId}/overview`);
     renderShell(nextTab);
   };
@@ -138,11 +139,12 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
       isAdmin,
       currentMemberId,
       defaultProjectId,
-      onSaved: () => refreshAndRenderTab(),
+      onSaved: () => refreshAndRenderTab(currentWorkspaceTab),
     });
   };
 
   const renderShell = (currentTab) => {
+    currentWorkspaceTab = currentTab;
     const h = snapshot.hackathon;
     const stats = snapshot.stats;
     const myTasksCount = currentMemberId
