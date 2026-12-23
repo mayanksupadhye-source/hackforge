@@ -11,22 +11,6 @@ const MS_PER_HOUR = 3600 * 1000;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 export function analyzeDeadline(deadline, status, now = new Date()) {
-  if (!deadline) {
-    return {
-      urgency: 'none',
-      label: 'No deadline',
-      isOverdue: false,
-      isDueToday: false,
-      isDueTomorrow: false,
-      isDueWithin3Days: false,
-      isDueWithin7Days: false,
-      remainingMs: null,
-      daysRemaining: null,
-      hoursRemaining: null,
-    };
-  }
-
-  const dl = new Date(deadline);
   if (status === 'completed') {
     return {
       urgency: 'completed',
@@ -36,11 +20,30 @@ export function analyzeDeadline(deadline, status, now = new Date()) {
       isDueTomorrow: false,
       isDueWithin3Days: false,
       isDueWithin7Days: false,
+      hasDeadline: Boolean(deadline),
       remainingMs: 0,
       daysRemaining: 0,
       hoursRemaining: 0,
     };
   }
+
+  if (!deadline) {
+    return {
+      urgency: 'none',
+      label: 'Flexible (No deadline)',
+      isOverdue: false,
+      isDueToday: false,
+      isDueTomorrow: false,
+      isDueWithin3Days: false,
+      isDueWithin7Days: false,
+      hasDeadline: false,
+      remainingMs: null,
+      daysRemaining: null,
+      hoursRemaining: null,
+    };
+  }
+
+  const dl = new Date(deadline);
 
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfDeadlineDay = new Date(dl.getFullYear(), dl.getMonth(), dl.getDate());
@@ -93,6 +96,7 @@ export function analyzeDeadline(deadline, status, now = new Date()) {
   return {
     urgency,
     label,
+    hasDeadline: true,
     isOverdue: false,
     isDueToday,
     isDueTomorrow,

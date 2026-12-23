@@ -65,14 +65,15 @@ export function getInitials(name) {
   return String(name || 'HF').slice(0, 2).toUpperCase();
 }
 
-export function renderHackathonLogo(h, sizePx = 48) {
+export function renderHackathonLogo(h, sizePx = 48, animated = true) {
   const safeName = escapeHtml(h?.name || 'Hackathon');
-  if (h?.logoUrl) {
-    return `<img src="${escapeHtml(h.logoUrl)}" alt="${safeName} logo" class="hack-logo" style="width:${sizePx}px;height:${sizePx}px;" />`;
-  }
-  return `<div class="hack-logo-fallback" style="width:${sizePx}px;height:${sizePx}px;">${escapeHtml(
-    getInitials(h?.name || 'HF')
-  )}</div>`;
+  const inner = h?.logoUrl
+    ? `<img src="${escapeHtml(h.logoUrl)}" alt="${safeName} logo" class="hack-logo" style="width:${sizePx}px;height:${sizePx}px;" />`
+    : `<div class="hack-logo-fallback" style="width:${sizePx}px;height:${sizePx}px;">${escapeHtml(
+        getInitials(h?.name || 'HF')
+      )}</div>`;
+  if (!animated) return inner;
+  return `<div class="logo-orbital-frame" style="width:${sizePx}px;height:${sizePx}px;">${inner}<span class="logo-orbital-ring"></span></div>`;
 }
 
 export function renderBrandLogo(sizePx = 36) {

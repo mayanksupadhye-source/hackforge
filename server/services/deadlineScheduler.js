@@ -38,13 +38,15 @@ export async function runDeadlineReminderSweep(now = new Date()) {
     }
   }
 
-  // Check unfinished task deadlines
+  // Check unfinished task deadlines (skip flexible tasks without deadlines)
   const tasks = await Task.find({
     hackathonId: { $in: activeIds },
     status: { $ne: 'completed' },
+    deadline: { $ne: null },
   }).lean();
 
   for (const task of tasks) {
+    if (!task.deadline) continue;
     const dl = analyzeDeadline(task.deadline, task.status, now);
     const h = hackathonMap.get(String(task.hackathonId));
     if (!h) continue;

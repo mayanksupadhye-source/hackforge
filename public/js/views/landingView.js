@@ -28,10 +28,14 @@ export async function renderLandingView(root, session) {
               <i data-lucide="compass" style="width:14px;height:14px;"></i>
               Workspaces
             </a>
-            <a href="#hackathons" class="landing-nav-pill" id="nav-pill-active">
-              <span class="pulse-dot"></span>
-              Live Arenas
+            <a href="#capabilities" class="landing-nav-pill">
+              <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+              Engine
             </a>
+            <button type="button" class="landing-nav-pill" id="btn-replay-intro">
+              <span class="pulse-dot"></span>
+              Forge Intro
+            </button>
           </nav>
 
           <div class="landing-nav-actions">
@@ -124,8 +128,34 @@ export async function renderLandingView(root, session) {
               </div>
               <div class="telemetry-row">
                 <span class="badge badge-cyan"><i data-lucide="git-branch" style="width:12px;height:12px;"></i>Task Engine</span>
-                <span class="mono muted">DAG Dependencies</span>
+                <span class="mono muted">Sprint + DAG Ready</span>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="container">
+          <div class="bento-showcase" id="capabilities">
+            <div class="bento-tile spotlight-card stagger-target" style="--stagger-i:0;">
+              <div class="bento-icon-chip"><i data-lucide="list-checks" style="width:18px;height:18px;"></i></div>
+              <h3 style="font-size:1rem;">Dynamic Sprint To-Do Forge</h3>
+              <p class="muted" style="font-size:0.84rem;line-height:1.5;">
+                Create single or batch tasks with custom day targets (Today, 1d, 3d, or Optional) independent of your main hackathon deadline.
+              </p>
+            </div>
+            <div class="bento-tile spotlight-card stagger-target" style="--stagger-i:1;">
+              <div class="bento-icon-chip"><i data-lucide="user-check" style="width:18px;height:18px;"></i></div>
+              <h3 style="font-size:1rem;">Role-Briefed Ownership</h3>
+              <p class="muted" style="font-size:0.84rem;line-height:1.5;">
+                Assign tasks to one or every team member with explicit role instructions so everyone knows exactly what to deliver next.
+              </p>
+            </div>
+            <div class="bento-tile spotlight-card stagger-target" style="--stagger-i:2;">
+              <div class="bento-icon-chip"><i data-lucide="radar" style="width:18px;height:18px;"></i></div>
+              <h3 style="font-size:1rem;">Live Countdown & Health Radar</h3>
+              <p class="muted" style="font-size:0.84rem;line-height:1.5;">
+                Track real-time task countdowns, blocked DAG prerequisites, workload balance, and encrypted member access across every arena.
+              </p>
             </div>
           </div>
         </div>
@@ -175,6 +205,9 @@ export async function renderLandingView(root, session) {
   animateHeroEntrance(root);
 
   root.querySelector('#btn-admin-entry')?.addEventListener('click', () => navigate('/admin/login'));
+  root.querySelector('#btn-replay-intro')?.addEventListener('click', () => {
+    window.location.reload();
+  });
   root.querySelector('#btn-go-admin-dash')?.addEventListener('click', () =>
     navigate('/admin/command-center')
   );

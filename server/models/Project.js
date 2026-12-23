@@ -20,6 +20,7 @@ const projectSchema = new mongoose.Schema(
       default: 'active',
       index: true,
     },
+    logoAssetId: { type: mongoose.Schema.Types.ObjectId, ref: 'MediaAsset', default: null },
     logoUrl: { type: String, trim: true, default: '' },
   },
   { timestamps: true }

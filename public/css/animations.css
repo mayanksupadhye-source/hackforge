@@ -135,6 +135,51 @@
   to { transform: scale(9); opacity: 0; }
 }
 
+/* Celebratory Spark Burst for To-Do Completion */
+.spark-particle {
+  position: fixed;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 260;
+  animation: sparkFly 0.58s var(--ease-spring) forwards;
+}
+
+@keyframes sparkFly {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(var(--tx, 24px), var(--ty, -24px), 0) scale(0.1); opacity: 0; }
+}
+
+/* Animated Orbital Logo Frame for Hackathon & Project Logos */
+.logo-orbital-frame {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 14px;
+  transition: transform 0.3s var(--ease-spring);
+}
+
+.logo-orbital-frame:hover {
+  transform: scale(1.07) rotate(-2deg);
+}
+
+.logo-orbital-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 16px;
+  padding: 1.5px;
+  background: conic-gradient(from var(--beam-angle, 0deg), transparent 0deg, transparent 210deg, var(--accent-primary-bright) 280deg, var(--accent-gold) 330deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: beamRotate 4.5s linear infinite;
+}
+
 .intro-logo-img {
   width: 100%;
   height: 100%;

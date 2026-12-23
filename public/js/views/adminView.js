@@ -1,8 +1,9 @@
 import { api } from '../core/api.js';
 import { openCommandPalette, setCommandPaletteProvider } from '../core/commandPalette.js';
 import { navigate } from '../core/router.js';
-import { animateCounters, animateStagger } from '../core/motion.js';
+import { animateCounters, animateStagger, bindLiveCountdowns } from '../core/motion.js';
 import { bindThemeToggles, renderThemeToggleHtml } from '../core/theme.js';
+import { renderTodoCommandWidget } from '../core/todoEngine.js';
 import { bindNotificationBell, renderNotificationBellHtml } from '../core/notifications.js';
 import {
   closeModal,
@@ -68,6 +69,8 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
 
   const activeTab = ADMIN_TABS.some((t) => t.id === tab) ? tab : 'command-center';
   let currentAdminTab = activeTab;
+  let cleanupCountdowns = () => {};
+  let pendingViewMode = 'todo'; // 'todo' | 'table'
 
   const pendingFilter = {
     hackathonId: '',
@@ -314,9 +317,11 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
     });
 
     const bodyEl = document.getElementById('ad-tab-body');
+    cleanupCountdowns();
     renderTabBody(currentTab, bodyEl);
     renderIcons();
     bindThemeToggles(root);
+    cleanupCountdowns = bindLiveCountdowns(bodyEl);
     animateCounters(bodyEl);
     animateStagger(bodyEl, '.stagger-target');
   };
@@ -349,6 +354,8 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Completed</span><i data-lucide="check-circle-2" style="width:15px;height:15px;color:var(--status-success);"></i></div><div class="kpi-value" style="color:var(--status-success);" data-count-to="${gs.completedTasks}">${gs.completedTasks}</div><div class="subtle" style="font-size:0.75rem;">${gs.totalTasks ? Math.round((gs.completedTasks / gs.totalTasks) * 100) : 0}% global rate</div></div>
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Overdue & Blocked</span><i data-lucide="alert-octagon" style="width:15px;height:15px;color:var(--status-danger);"></i></div><div class="kpi-value" style="color:${gs.overdueTasks ? 'var(--status-danger)' : 'inherit'};" data-count-to="${gs.overdueTasks}">${gs.overdueTasks}</div><div class="subtle" style="font-size:0.75rem;">${gs.blockedTasks} blocked · ${gs.criticalTasks} critical</div></div>
         </div>
+
+        <div id="ad-cc-todo-root" class="stagger-target"></div>
 
         <div class="dashboard-2col">
           <div class="panel-card stagger-target">
@@ -521,6 +528,22 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
           if (hack) navigate(`/h/${hack.slug}/overview`);
         })
       );
+
+      renderTodoCommandWidget(document.getElementById('ad-cc-todo-root'), {
+        isAdmin: true,
+        hackathons: data.hackathons,
+        projects: data.projects || [],
+        members: data.workloads || [],
+        tasks: data.allTasks || data.pendingWork || [],
+        canQuickAdd: data.hackathons.some((h) => h.status !== 'archived'),
+        title: 'Global To-Do & Multi-Task Sprint Forge',
+        subtitle: 'Create 1 or 20 tasks across any hackathon, set per-task day targets (Today / 1d / 3d / Optional), and brief every person on their role.',
+        onOpenTask: (t) => openCrossHackathonTask(t),
+        onRefresh: async () => {
+          await loadAdminData();
+          renderShell('command-center');
+        },
+      });
     }
 
     if (currentTab === 'projects') {
@@ -549,12 +572,15 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
                     (p, idx) => `
                   <div class="surface-card spotlight-card stagger-target" style="padding:20px;display:flex;flex-direction:column;gap:14px;--stagger-i:${idx};">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-                      <div style="min-width:0;">
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
-                          <span class="badge badge-accent">${escapeHtml(p.hackathonName)}</span>
-                          <span class="badge badge-cyan">${escapeHtml(p.category || 'Project')}</span>
+                      <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                        ${renderHackathonLogo({ name: p.name, logoUrl: p.logoUrl || p.hackathonLogoUrl }, 46, true)}
+                        <div style="min-width:0;">
+                          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                            <span class="badge badge-accent">${escapeHtml(p.hackathonName)}</span>
+                            <span class="badge badge-cyan">${escapeHtml(p.category || 'Project')}</span>
+                          </div>
+                          <h3 style="font-size:1.15rem;font-weight:700;">${escapeHtml(p.name)}</h3>
                         </div>
-                        <h3 style="font-size:1.15rem;font-weight:700;">${escapeHtml(p.name)}</h3>
                       </div>
                       ${renderRingGauge(p.progress?.completionPercentage || 0, 48, 4)}
                     </div>
@@ -636,13 +662,19 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         if (pendingFilter.sortBy === 'urgency') {
           items.sort((a, b) => (b.intelligence?.urgencyScore || 0) - (a.intelligence?.urgencyScore || 0));
         } else if (pendingFilter.sortBy === 'deadline') {
-          items.sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+          items.sort((a, b) => {
+            const da = a.deadline ? new Date(a.deadline).getTime() : Number.MAX_SAFE_INTEGER;
+            const db = b.deadline ? new Date(b.deadline).getTime() : Number.MAX_SAFE_INTEGER;
+            return da - db;
+          });
         } else if (pendingFilter.sortBy === 'overdue_first') {
           items.sort((a, b) => {
             if (a.deadlineMeta?.isOverdue !== b.deadlineMeta?.isOverdue) {
               return a.deadlineMeta?.isOverdue ? -1 : 1;
             }
-            return new Date(a.deadline) - new Date(b.deadline);
+            const da = a.deadline ? new Date(a.deadline).getTime() : Number.MAX_SAFE_INTEGER;
+            const db = b.deadline ? new Date(b.deadline).getTime() : Number.MAX_SAFE_INTEGER;
+            return da - db;
           });
         } else if (pendingFilter.sortBy === 'priority') {
           const order = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -653,6 +685,26 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
 
         const wrap = document.getElementById('ad-pending-table-wrap');
         if (!wrap) return;
+        if (pendingViewMode === 'todo') {
+          renderTodoCommandWidget(wrap, {
+            isAdmin: true,
+            hackathons: data.hackathons,
+            projects: data.projects || [],
+            members: data.workloads || [],
+            tasks: items,
+            canQuickAdd: data.hackathons.some((h) => h.status !== 'archived'),
+            defaultHackathonId: pendingFilter.hackathonId,
+            title: 'Cross-Hackathon Sprint To-Do Queue',
+            subtitle: 'Tick tasks complete, add single tasks with exact day targets, or batch-assign sprint lists.',
+            onOpenTask: (t) => openCrossHackathonTask(t),
+            onRefresh: async () => {
+              await loadAdminData();
+              renderShell('pending-work');
+            },
+          });
+          return;
+        }
+
         if (!items.length) {
           wrap.innerHTML = `<div class="empty-state"><p class="muted">No pending tasks match these filters.</p></div>`;
           return;
@@ -709,12 +761,22 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
       bodyEl.innerHTML = `
         <div class="section-header-row">
           <div>
-            <h2 style="font-size:1.35rem;font-weight:800;">Pending Work Across Hackathons (${data.pendingWork.length})</h2>
-            <p class="muted" style="font-size:0.86rem;">Unified unfinished deliverables across every active hackathon. Click any row to inspect or update.</p>
+            <h2 style="font-size:1.35rem;font-weight:800;">Tasks & Pending Across Hackathons (${data.pendingWork.length})</h2>
+            <p class="muted" style="font-size:0.86rem;">Manage deliverables across every hackathon in interactive To-Do or Table mode.</p>
           </div>
-          <button class="btn btn-primary btn-sm" id="pw-add-task-btn">
-            <i data-lucide="plus" style="width:15px;height:15px;"></i> Add Task
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="segmented">
+              <button type="button" class="segmented-btn ${pendingViewMode === 'todo' ? 'active' : ''}" data-pw-mode="todo">
+                <i data-lucide="list-checks" style="width:14px;height:14px;"></i> To-Do
+              </button>
+              <button type="button" class="segmented-btn ${pendingViewMode === 'table' ? 'active' : ''}" data-pw-mode="table">
+                <i data-lucide="table" style="width:14px;height:14px;"></i> Table
+              </button>
+            </div>
+            <button class="btn btn-primary btn-sm" id="pw-add-task-btn">
+              <i data-lucide="plus" style="width:15px;height:15px;"></i> Full Modal
+            </button>
+          </div>
         </div>
 
         <div class="toolbar">
@@ -765,6 +827,13 @@ export async function renderAdminView(root, { tab = 'command-center', session, o
         <div id="ad-pending-table-wrap"></div>
       `;
 
+      bodyEl.querySelectorAll('[data-pw-mode]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          pendingViewMode = btn.dataset.pwMode;
+          bodyEl.querySelectorAll('[data-pw-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+          renderPendingTable();
+        })
+      );
       bodyEl.querySelector('#pw-add-task-btn')?.addEventListener('click', () => openNewTaskFromAdmin());
       bodyEl.querySelector('#pw-hack').addEventListener('change', (e) => {
         pendingFilter.hackathonId = e.target.value;

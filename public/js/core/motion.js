@@ -322,6 +322,63 @@ export function dismissIntroSplash(delayMs = 1350) {
   setTimeout(finish, delayMs);
 }
 
+export function spawnSparkBurst(originEl) {
+  if (prefersReducedMotion() || !originEl) return;
+  const rect = originEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  const colors = ['#38bdf8', '#2563eb', '#06b6d4', '#10b981', '#f59e0b'];
+  for (let i = 0; i < 16; i += 1) {
+    const dot = document.createElement('span');
+    dot.className = 'spark-particle';
+    const angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.35;
+    const dist = 26 + Math.random() * 38;
+    dot.style.left = `${cx}px`;
+    dot.style.top = `${cy}px`;
+    dot.style.background = colors[i % colors.length];
+    dot.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+    dot.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+    document.body.appendChild(dot);
+    setTimeout(() => dot.remove(), 620);
+  }
+}
+
+export function bindLiveCountdowns(container = document) {
+  const nodes = container.querySelectorAll('[data-countdown-target]');
+  if (!nodes.length) return () => {};
+
+  const update = () => {
+    const now = Date.now();
+    nodes.forEach((el) => {
+      const targetMs = new Date(el.dataset.countdownTarget).getTime();
+      if (Number.isNaN(targetMs)) return;
+      const diff = targetMs - now;
+      if (diff <= 0) {
+        el.innerHTML = `<span class="cd-seg cd-overdue">DEADLINE PASSED</span>`;
+        return;
+      }
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      el.innerHTML = `
+        <span class="cd-seg"><b>${String(d).padStart(2, '0')}</b><small>D</small></span>
+        <span class="cd-sep">:</span>
+        <span class="cd-seg"><b>${String(h).padStart(2, '0')}</b><small>H</small></span>
+        <span class="cd-sep">:</span>
+        <span class="cd-seg"><b>${String(m).padStart(2, '0')}</b><small>M</small></span>
+        <span class="cd-sep">:</span>
+        <span class="cd-seg"><b>${String(s).padStart(2, '0')}</b><small>S</small></span>
+      `;
+    });
+  };
+
+  update();
+  const id = setInterval(update, 1000);
+  return () => clearInterval(id);
+}
+
 export function animateUnlockPulse(el) {
   if (!el || prefersReducedMotion() || !window.gsap) return;
   window.gsap.to(el, {

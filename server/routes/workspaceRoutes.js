@@ -4,8 +4,10 @@ import { Task, TASK_PRIORITIES, TASK_STATUSES } from '../models/Task.js';
 import { TeamMember } from '../models/TeamMember.js';
 import { Activity } from '../models/Activity.js';
 import { Announcement } from '../models/Announcement.js';
+import { MediaAsset } from '../models/MediaAsset.js';
 import { requireHackathonAccess } from '../middleware/auth.js';
 import { requireDatabase } from '../middleware/requireDb.js';
+import { logoUploadMiddleware, validateUploadedImageBuffer } from '../middleware/upload.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 import { recordActivity } from '../services/activityService.js';
 import { createNotification, notifyHackathonTeam } from '../services/notificationService.js';
@@ -47,13 +49,17 @@ async function buildWorkspaceSnapshot(hackathon) {
   const memberMap = new Map(safeMembers.map((m) => [m._id, m]));
   const projectMap = new Map(projects.map((p) => [String(p._id), p]));
 
-  const enrichedTasks = enrichTasksWithIntelligence(tasks, members, now).map((t) => ({
-    ...t,
-    projectName: projectMap.get(String(t.projectId))?.name || 'Project',
-    assigneeDetails: (t.assignees || [])
-      .map((aId) => memberMap.get(String(aId)))
-      .filter(Boolean),
-  }));
+  const enrichedTasks = enrichTasksWithIntelligence(tasks, members, now).map((t) => {
+    const proj = projectMap.get(String(t.projectId));
+    return {
+      ...t,
+      projectName: proj?.name || 'Project',
+      projectLogoUrl: proj?.logoUrl || hackathon.logoUrl || '',
+      assigneeDetails: (t.assignees || [])
+        .map((aId) => memberMap.get(String(aId)))
+        .filter(Boolean),
+    };
+  });
 
   const projectsWithProgress = projects.map((p) => {
     const pTasks = enrichedTasks.filter((t) => String(t.projectId) === String(p._id));
@@ -77,6 +83,7 @@ async function buildWorkspaceSnapshot(hackathon) {
     .slice(0, 8);
 
   const upcomingDeadlines = [...unfinished]
+    .filter((t) => Boolean(t.deadline))
     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))
     .slice(0, 10);
 
@@ -218,6 +225,46 @@ router.patch(
   })
 );
 
+router.post(
+  '/:hackathonId/projects/:projectId/logo',
+  logoUploadMiddleware,
+  asyncHandler(async (req, res) => {
+    if (!req.auth.isAdmin) {
+      throw new AppError('Only the administrator can update project logos.', 403, 'ADMIN_ONLY');
+    }
+    if (!req.file) {
+      throw new AppError('Please select a logo image file.', 400, 'MISSING_FILE');
+    }
+    validateUploadedImageBuffer(req.file);
+
+    const project = await Project.findOne({
+      _id: req.params.projectId,
+      hackathonId: req.hackathon._id,
+    });
+    if (!project) {
+      throw new AppError('Project not found in this hackathon.', 404, 'PROJECT_NOT_FOUND');
+    }
+
+    const prevAsset = project.logoAssetId;
+    const asset = await MediaAsset.create({
+      data: req.file.buffer,
+      mimeType: req.file.mimetype,
+      originalName: req.file.originalname,
+      size: req.file.size,
+    });
+
+    project.logoAssetId = asset._id;
+    project.logoUrl = `/api/public/assets/${asset._id}`;
+    await project.save();
+
+    if (prevAsset) {
+      await MediaAsset.findByIdAndDelete(prevAsset).catch(() => {});
+    }
+
+    res.json({ success: true, data: { logoUrl: project.logoUrl } });
+  })
+);
+
 router.delete(
   '/:hackathonId/projects/:projectId',
   asyncHandler(async (req, res) => {
@@ -291,6 +338,46 @@ router.get(
   })
 );
 
+function resolveTaskSchedule({ deadline, targetDays }) {
+  const hasExplicitTargetDays =
+    targetDays !== undefined && targetDays !== null && String(targetDays).trim() !== '';
+  const parsedTargetDays = hasExplicitTargetDays ? Math.max(0, Number(targetDays)) : null;
+
+  if (deadline) {
+    const dl = new Date(deadline);
+    if (!Number.isNaN(dl.getTime())) {
+      const computedDays =
+        parsedTargetDays !== null
+          ? parsedTargetDays
+          : Math.max(0, Math.ceil((dl.getTime() - Date.now()) / 86400000));
+      return { deadline: dl, targetDays: computedDays };
+    }
+  }
+
+  if (parsedTargetDays !== null && !Number.isNaN(parsedTargetDays)) {
+    const dl = new Date();
+    dl.setDate(dl.getDate() + parsedTargetDays);
+    dl.setHours(23, 59, 0, 0);
+    return { deadline: dl, targetDays: parsedTargetDays };
+  }
+
+  return { deadline: null, targetDays: null };
+}
+
+function formatRoleAssignmentMessage({ taskTitle, projectName, memberRole, roleGuidance, deadline, targetDays }) {
+  const parts = [`You were assigned "${taskTitle}" in ${projectName}`];
+  if (memberRole) parts.push(`Role: ${memberRole}`);
+  if (targetDays !== null && targetDays !== undefined) {
+    parts.push(targetDays === 0 ? 'Target: Today' : `Target: Over in ${targetDays} day(s)`);
+  } else if (deadline) {
+    parts.push(`Due: ${new Date(deadline).toDateString()}`);
+  } else {
+    parts.push('Flexible deadline');
+  }
+  if (roleGuidance) parts.push(`Scope: ${roleGuidance}`);
+  return parts.join(' · ');
+}
+
 router.post(
   '/:hackathonId/tasks',
   asyncHandler(async (req, res) => {
@@ -304,13 +391,15 @@ router.post(
       estimatedHours = 4,
       actualHours = 0,
       startDate,
-      deadline,
+      deadline = null,
+      targetDays = null,
+      roleGuidance = '',
       dependencies = [],
       notes = '',
     } = req.body || {};
 
-    if (!projectId || !title || !deadline) {
-      throw new AppError('Project, task title, and deadline are required.', 400, 'MISSING_TASK_FIELDS');
+    if (!projectId || !title) {
+      throw new AppError('Project and task title are required.', 400, 'MISSING_TASK_FIELDS');
     }
 
     const project = await Project.findOne({ _id: projectId, hackathonId: req.hackathon._id }).lean();
@@ -331,7 +420,7 @@ router.post(
       hackathonId: req.hackathon._id,
       isActive: true,
     })
-      .select('_id firstName fullName')
+      .select('_id firstName fullName role')
       .lean();
 
     if (validMembers.length !== assigneeList.length) {
@@ -342,6 +431,8 @@ router.post(
       hackathonId: req.hackathon._id,
       dependencyIds: dependencies,
     });
+
+    const schedule = resolveTaskSchedule({ deadline, targetDays });
 
     const task = await Task.create({
       hackathonId: req.hackathon._id,
@@ -354,7 +445,9 @@ router.post(
       estimatedHours: Number(estimatedHours || 0),
       actualHours: Number(actualHours || 0),
       startDate: startDate ? new Date(startDate) : new Date(),
-      deadline: new Date(deadline),
+      deadline: schedule.deadline,
+      targetDays: schedule.targetDays,
+      roleGuidance: String(roleGuidance || '').trim(),
       dependencies: validDeps,
       notes: String(notes).trim(),
       createdBy: req.auth.actorName,
@@ -380,8 +473,15 @@ router.post(
           recipientId: m._id,
           hackathonId: req.hackathon._id,
           type: 'task_assigned',
-          title: `New task assigned: ${task.title}`,
-          message: `You were assigned "${task.title}" (${priority} priority) in ${project.name}.`,
+          title: `New task (${m.role}): ${task.title}`,
+          message: formatRoleAssignmentMessage({
+            taskTitle: task.title,
+            projectName: project.name,
+            memberRole: m.role,
+            roleGuidance: task.roleGuidance,
+            deadline: task.deadline,
+            targetDays: task.targetDays,
+          }),
           relatedEntityType: 'task',
           relatedEntityId: task._id,
         });
@@ -389,6 +489,106 @@ router.post(
     }
 
     res.status(201).json({ success: true, data: task });
+  })
+);
+
+// Dynamic multi-task / sprint batch creation
+router.post(
+  '/:hackathonId/tasks/batch',
+  asyncHandler(async (req, res) => {
+    const items = Array.isArray(req.body?.tasks) ? req.body.tasks : [];
+    if (!items.length || items.length > 40) {
+      throw new AppError('Provide between 1 and 40 tasks in a batch.', 400, 'INVALID_BATCH');
+    }
+
+    const [projects, activeMembers] = await Promise.all([
+      Project.find({ hackathonId: req.hackathon._id }).lean(),
+      TeamMember.find({ hackathonId: req.hackathon._id, isActive: true })
+        .select('_id firstName fullName role')
+        .lean(),
+    ]);
+    const projectMap = new Map(projects.map((p) => [String(p._id), p]));
+    const memberMap = new Map(activeMembers.map((m) => [String(m._id), m]));
+
+    const createdTasks = [];
+    for (const raw of items) {
+      const title = String(raw?.title || '').trim();
+      const projectId = String(raw?.projectId || req.body?.defaultProjectId || '');
+      const project = projectMap.get(projectId);
+      if (!title || !project) {
+        throw new AppError('Every task in a batch must have a title and valid project.', 400, 'INVALID_BATCH_ITEM');
+      }
+
+      const priority = TASK_PRIORITIES.includes(raw.priority) ? raw.priority : 'medium';
+      const status = TASK_STATUSES.includes(raw.status) ? raw.status : 'not_started';
+      const rawAssignees = Array.isArray(raw.assignees) ? raw.assignees : [];
+      const validAssignees = rawAssignees.map((id) => memberMap.get(String(id))).filter(Boolean);
+      const schedule = resolveTaskSchedule({
+        deadline: raw.deadline || null,
+        targetDays: raw.targetDays ?? null,
+      });
+
+      const task = await Task.create({
+        hackathonId: req.hackathon._id,
+        projectId: project._id,
+        title,
+        description: String(raw.description || '').trim(),
+        assignees: validAssignees.map((m) => m._id),
+        priority,
+        status,
+        estimatedHours: Number(raw.estimatedHours ?? 4),
+        actualHours: 0,
+        startDate: new Date(),
+        deadline: schedule.deadline,
+        targetDays: schedule.targetDays,
+        roleGuidance: String(raw.roleGuidance || '').trim(),
+        dependencies: [],
+        notes: String(raw.notes || '').trim(),
+        createdBy: req.auth.actorName,
+        completedAt: status === 'completed' ? new Date() : null,
+      });
+      createdTasks.push({ task, project, validAssignees });
+    }
+
+    await recordActivity({
+      hackathonId: req.hackathon._id,
+      actorType: req.auth.isAdmin ? 'admin' : 'member',
+      actorId: req.auth.actorId,
+      actorName: req.auth.actorName,
+      action: 'tasks_batch_created',
+      entityType: 'task',
+      entityTitle: `${createdTasks.length} tasks`,
+      description: `${req.auth.actorName} launched ${createdTasks.length} sprint tasks in ${req.hackathon.name}.`,
+    });
+
+    for (const { task, project, validAssignees } of createdTasks) {
+      for (const m of validAssignees) {
+        if (String(m._id) !== String(req.auth.actorId)) {
+          await createNotification({
+            recipientType: 'member',
+            recipientId: m._id,
+            hackathonId: req.hackathon._id,
+            type: 'task_assigned',
+            title: `New task (${m.role}): ${task.title}`,
+            message: formatRoleAssignmentMessage({
+              taskTitle: task.title,
+              projectName: project.name,
+              memberRole: m.role,
+              roleGuidance: task.roleGuidance,
+              deadline: task.deadline,
+              targetDays: task.targetDays,
+            }),
+            relatedEntityType: 'task',
+            relatedEntityId: task._id,
+          });
+        }
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      data: createdTasks.map((c) => c.task),
+    });
   })
 );
 
@@ -427,6 +627,8 @@ router.patch(
         'estimatedHours',
         'startDate',
         'deadline',
+        'targetDays',
+        'roleGuidance',
         'dependencies',
       ].filter((k) => req.body[k] !== undefined);
 
@@ -446,11 +648,19 @@ router.patch(
 
     if (req.body.title !== undefined) task.title = String(req.body.title).trim();
     if (req.body.description !== undefined) task.description = String(req.body.description).trim();
+    if (req.body.roleGuidance !== undefined) task.roleGuidance = String(req.body.roleGuidance).trim();
     if (req.body.notes !== undefined) task.notes = String(req.body.notes).trim();
     if (req.body.actualHours !== undefined) task.actualHours = Math.max(0, Number(req.body.actualHours));
     if (req.body.estimatedHours !== undefined) task.estimatedHours = Math.max(0, Number(req.body.estimatedHours));
     if (req.body.startDate !== undefined) task.startDate = new Date(req.body.startDate);
-    if (req.body.deadline !== undefined) task.deadline = new Date(req.body.deadline);
+    if (req.body.deadline !== undefined || req.body.targetDays !== undefined) {
+      const schedule = resolveTaskSchedule({
+        deadline: req.body.deadline === '' ? null : (req.body.deadline ?? task.deadline),
+        targetDays: req.body.targetDays,
+      });
+      task.deadline = schedule.deadline;
+      task.targetDays = schedule.targetDays;
+    }
 
     if (req.body.projectId !== undefined) {
       const proj = await Project.findOne({

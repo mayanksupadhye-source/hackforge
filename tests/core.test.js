@@ -117,6 +117,11 @@ test('Intelligence engine computes deterministic priority, dependencies, workloa
   assert.equal(progress.completionPercentage, 33);
   assert.equal(progress.weightedProgressPercentage, 20); // 4 / 20 hours
 
+  const flexDl = analyzeDeadline(null, 'not_started', now);
+  assert.equal(flexDl.hasDeadline, false);
+  assert.equal(flexDl.urgency, 'none');
+  assert.equal(flexDl.isOverdue, false);
+
   const workloads = computeMemberWorkloads(members, tasks, now);
   const sarthakLoad = workloads.find((w) => w.memberId === sarthakId);
   assert.equal(sarthakLoad.pendingCount, 2);

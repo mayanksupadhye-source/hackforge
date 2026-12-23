@@ -120,8 +120,10 @@ router.get(
           ...et,
           hackathonName: h.name,
           hackathonSlug: h.slug,
+          hackathonLogoUrl: h.logoUrl || '',
           hackathonStatus: h.status,
           projectName: proj?.name || 'Unknown Project',
+          projectLogoUrl: proj?.logoUrl || h.logoUrl || '',
           assigneeDetails: (et.assignees || [])
             .map((aId) => memberMap.get(String(aId)))
             .filter(Boolean)
@@ -243,8 +245,10 @@ router.get(
           const pTasks = allEnrichedTasks.filter((t) => String(t.projectId) === String(p._id));
           return {
             ...p,
+            logoUrl: p.logoUrl || h?.logoUrl || '',
             hackathonName: h?.name || 'Hackathon',
             hackathonSlug: h?.slug || '',
+            hackathonLogoUrl: h?.logoUrl || '',
             progress: computeProjectProgress(pTasks),
             deadlineMeta: analyzeDeadline(
               p.deadline,

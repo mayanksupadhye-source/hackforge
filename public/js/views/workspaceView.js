@@ -1,8 +1,9 @@
 import { api } from '../core/api.js';
 import { openCommandPalette, setCommandPaletteProvider } from '../core/commandPalette.js';
 import { navigate } from '../core/router.js';
-import { animateCounters, animateStagger } from '../core/motion.js';
+import { animateCounters, animateStagger, bindLiveCountdowns } from '../core/motion.js';
 import { bindThemeToggles, getTheme, renderThemeToggleHtml, toggleTheme } from '../core/theme.js';
+import { renderTodoCommandWidget } from '../core/todoEngine.js';
 import {
   bindNotificationBell,
   isBrowserNotifEnabled,
@@ -114,7 +115,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
   let currentWorkspaceTab = activeTab;
 
   const uiState = {
-    taskViewMode: 'kanban', // 'kanban' | 'list'
+    taskViewMode: 'todo', // 'todo' | 'kanban' | 'list'
     filterProject: '',
     filterStatus: '',
     filterPriority: '',
@@ -122,6 +123,7 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
     searchQuery: '',
     sortBy: 'urgency',
   };
+  let cleanupCountdowns = () => {};
 
   const refreshAndRenderTab = async (nextTab = currentWorkspaceTab) => {
     snapshot = await api.get(`/api/workspaces/${hackathonId}/overview`);
@@ -354,9 +356,11 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
     });
 
     const bodyEl = document.getElementById('ws-tab-body');
+    cleanupCountdowns();
     renderTabContent(currentTab, bodyEl);
     renderIcons();
     bindThemeToggles(root);
+    cleanupCountdowns = bindLiveCountdowns(bodyEl);
     animateCounters(bodyEl);
     animateStagger(bodyEl, '.stagger-target');
   };
@@ -382,7 +386,12 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
                 </p>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:14px;">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+              ${
+                h.mainDeadline
+                  ? `<div class="countdown-strip" data-countdown-target="${escapeHtml(h.mainDeadline)}" title="Time remaining to main hackathon deadline"></div>`
+                  : ''
+              }
               ${deadlineBadge(h.deadlineMeta)}
               ${renderRingGauge(stats.completionPercentage, 58, 5)}
             </div>
@@ -413,6 +422,8 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Pending</span><i data-lucide="clock" style="width:15px;height:15px;color:var(--status-warning);"></i></div><div class="kpi-value" data-count-to="${stats.pendingTasks}">${stats.pendingTasks}</div></div>
           <div class="kpi-card spotlight-card stagger-target"><div class="kpi-top"><span>Overdue</span><i data-lucide="alert-triangle" style="width:15px;height:15px;color:var(--status-danger);"></i></div><div class="kpi-value" style="color:${stats.overdueTasks ? 'var(--status-danger)' : 'var(--text-primary)'};" data-count-to="${stats.overdueTasks}">${stats.overdueTasks}</div></div>
         </div>
+
+        <div id="ws-overview-todo-root" class="stagger-target"></div>
 
         ${
           pinnedAnnouncements.length
@@ -549,6 +560,20 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
       bodyEl.querySelectorAll('[data-jump-tab]').forEach((el) =>
         el.addEventListener('click', () => renderShell(el.dataset.jumpTab))
       );
+
+      renderTodoCommandWidget(document.getElementById('ws-overview-todo-root'), {
+        isAdmin,
+        currentMemberId,
+        hackathonId,
+        projects: snapshot.projects,
+        members: snapshot.members,
+        tasks: snapshot.tasks,
+        canQuickAdd: snapshot.projects.length > 0,
+        title: 'Sprint To-Do Queue & Quick Task Forge',
+        subtitle: 'Add single or batch tasks with per-task day targets (Today, 1d, 3d, or Optional) — independent of the hackathon deadline.',
+        onOpenTask: (t) => openTaskById(t._id),
+        onRefresh: () => refreshAndRenderTab('overview'),
+      });
     }
 
     if (currentTab === 'projects') {
@@ -575,9 +600,12 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
                     (p, idx) => `
                   <div class="surface-card spotlight-card stagger-target" style="padding:20px;display:flex;flex-direction:column;gap:14px;--stagger-i:${idx};">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-                      <div>
-                        <span class="badge badge-cyan" style="margin-bottom:8px;">${escapeHtml(p.category || 'Project')}</span>
-                        <h3 style="font-size:1.15rem;font-weight:700;">${escapeHtml(p.name)}</h3>
+                      <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                        ${renderHackathonLogo({ name: p.name, logoUrl: p.logoUrl || h.logoUrl }, 48, true)}
+                        <div style="min-width:0;">
+                          <span class="badge badge-cyan" style="margin-bottom:6px;">${escapeHtml(p.category || 'Project')}</span>
+                          <h3 style="font-size:1.15rem;font-weight:700;">${escapeHtml(p.name)}</h3>
+                        </div>
                       </div>
                       ${renderRingGauge(p.progress.completionPercentage, 48, 4)}
                     </div>
@@ -670,6 +698,24 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
 
         const container = document.getElementById('ws-tasks-container');
         if (!container) return;
+
+        if (uiState.taskViewMode === 'todo') {
+          renderTodoCommandWidget(container, {
+            isAdmin,
+            currentMemberId,
+            hackathonId,
+            projects: snapshot.projects,
+            members: snapshot.members,
+            tasks: filtered,
+            canQuickAdd: snapshot.projects.length > 0,
+            defaultProjectId: uiState.filterProject,
+            title: 'Sprint To-Do Checklist',
+            subtitle: 'Tick off deliverables, assign people with role scope, or batch-launch multiple tasks.',
+            onOpenTask: (t) => openTaskById(t._id),
+            onRefresh: () => refreshAndRenderTab('tasks'),
+          });
+          return;
+        }
 
         if (!snapshot.tasks.length) {
           container.innerHTML = `
@@ -845,6 +891,9 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <div class="segmented">
+              <button class="segmented-btn ${uiState.taskViewMode === 'todo' ? 'active' : ''}" data-view-mode="todo">
+                <i data-lucide="list-checks" style="width:14px;height:14px;"></i> To-Do
+              </button>
               <button class="segmented-btn ${uiState.taskViewMode === 'kanban' ? 'active' : ''}" data-view-mode="kanban">
                 <i data-lucide="kanban" style="width:14px;height:14px;"></i> Board
               </button>
@@ -965,60 +1014,22 @@ export async function renderWorkspaceView(root, { slugOrId, tab = 'overview', se
           <div class="kpi-card"><div class="kpi-top"><span>Completed</span></div><div class="kpi-value" style="color:var(--status-success);" data-count-to="${myCompleted.length}">${myCompleted.length}</div></div>
         </div>
 
-        ${
-          myTasks.length
-            ? `<div style="display:grid;gap:12px;">
-                ${myTasks
-                  .map(
-                    (t, idx) => `
-                  <div class="surface-card spotlight-card stagger-target" style="padding:16px 18px;--stagger-i:${idx};display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
-                    <div style="flex:1 1 220px;min-width:0;cursor:pointer;" data-open-task="${escapeHtml(t._id)}">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px;">
-                        <strong style="font-size:0.98rem;">${escapeHtml(t.title)}</strong>
-                        ${priorityBadge(t.priority)}
-                        ${deadlineBadge(t.deadlineMeta)}
-                      </div>
-                      <div class="muted" style="font-size:0.82rem;">
-                        ${escapeHtml(t.projectName)} · Est. ${t.estimatedHours}h · Logged ${t.actualHours}h
-                      </div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                      <select class="select" style="min-height:36px;padding:4px 32px 4px 10px;font-size:0.82rem;" data-quick-status="${escapeHtml(t._id)}">
-                        ${KANBAN_COLUMNS.map(
-                          (c) => `<option value="${c.key}" ${t.status === c.key ? 'selected' : ''}>${c.label}</option>`
-                        ).join('')}
-                      </select>
-                      <button class="btn btn-secondary btn-sm" data-open-task="${escapeHtml(t._id)}">Details</button>
-                    </div>
-                  </div>
-                `
-                  )
-                  .join('')}
-              </div>`
-            : `<div class="empty-state">
-                <div class="empty-icon"><i data-lucide="check-circle"></i></div>
-                <h3>No tasks assigned to you yet</h3>
-                <p class="muted">Tasks assigned to your profile will appear here automatically.</p>
-              </div>`
-        }
+        <div id="ws-mytasks-todo-root"></div>
       `;
 
-      bodyEl.querySelectorAll('[data-open-task]').forEach((el) =>
-        el.addEventListener('click', () => openTaskById(el.dataset.openTask))
-      );
-      bodyEl.querySelectorAll('[data-quick-status]').forEach((sel) =>
-        sel.addEventListener('change', async () => {
-          try {
-            await api.patch(`/api/workspaces/${hackathonId}/tasks/${sel.dataset.quickStatus}`, {
-              status: sel.value,
-            });
-            showToast('Status updated.', 'success');
-            await refreshAndRenderTab('my-tasks');
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
-        })
-      );
+      renderTodoCommandWidget(document.getElementById('ws-mytasks-todo-root'), {
+        isAdmin,
+        currentMemberId,
+        hackathonId,
+        projects: snapshot.projects,
+        members: snapshot.members,
+        tasks: myTasks,
+        canQuickAdd: false,
+        title: currentMemberId ? 'My Role & Assigned Deliverables' : 'All Assigned Responsibilities',
+        subtitle: 'Each task shows your role instructions, target countdown, and completion status.',
+        onOpenTask: (t) => openTaskById(t._id),
+        onRefresh: () => refreshAndRenderTab('my-tasks'),
+      });
     }
 
     if (currentTab === 'team') {

@@ -38,10 +38,14 @@ export function openTaskModal({
   const availableDeps = allTasks.filter((t) => !isEdit || String(t._id) !== String(task._id));
   const defaultDeadline = task?.deadline
     ? toDateInputValue(task.deadline)
+    : isEdit
+    ? ''
     : toDateInputValue(new Date(Date.now() + 2 * 86400000));
   const defaultStart = task?.startDate
     ? toDateInputValue(task.startDate)
     : toDateInputValue(new Date());
+  const defaultTargetDays =
+    task?.targetDays !== undefined && task?.targetDays !== null ? String(task.targetDays) : '';
 
   const depMeta = task?.dependencyMeta;
   const intel = task?.intelligence;
@@ -138,16 +142,53 @@ export function openTaskModal({
           </div>
         </div>
 
+        <div class="field">
+          <label class="field-label" for="tf-role-guide">Role Instructions / Deliverables Scope (shown to assigned member)</label>
+          <input id="tf-role-guide" class="input" type="text" value="${escapeHtml(task?.roleGuidance || '')}" ${canEditAll ? '' : 'disabled'} placeholder="e.g. Build & test JWT login endpoint and connect UI state" />
+        </div>
+
         <div class="form-grid-2">
           <div class="field">
             <label class="field-label" for="tf-start">Start Date</label>
             <input id="tf-start" class="input" type="date" value="${defaultStart}" ${canEditAll ? '' : 'disabled'} />
           </div>
           <div class="field">
-            <label class="field-label" for="tf-deadline">Deadline</label>
-            <input id="tf-deadline" class="input" type="date" required value="${defaultDeadline}" ${canEditAll ? '' : 'disabled'} />
+            <label class="field-label" for="tf-deadline">
+              <span>Deadline (Optional)</span>
+              ${
+                canEditAll
+                  ? `<button type="button" class="btn-ghost" id="tf-clear-dl" style="font-size:0.72rem;color:var(--accent-primary-bright);padding:0 4px;">Clear (Optional)</button>`
+                  : ''
+              }
+            </label>
+            <input id="tf-deadline" class="input" type="date" value="${defaultDeadline}" ${canEditAll ? '' : 'disabled'} />
           </div>
         </div>
+
+        ${
+          canEditAll
+            ? `<div class="field">
+                <span class="field-label">Or set quick target window (Over in X Days):</span>
+                <div class="todo-pill-group">
+                  ${[
+                    { d: '0', l: 'Today' },
+                    { d: '1', l: 'Over in 1d' },
+                    { d: '2', l: 'Over in 2d' },
+                    { d: '3', l: 'Over in 3d' },
+                    { d: '5', l: 'Over in 5d' },
+                    { d: '7', l: 'Over in 7d' },
+                    { d: '', l: 'No Deadline' },
+                  ]
+                    .map(
+                      (p) =>
+                        `<button type="button" class="day-pill ${defaultTargetDays === p.d && p.d !== '' ? 'active' : ''}" data-tm-day="${p.d}">${p.l}</button>`
+                    )
+                    .join('')}
+                  <input id="tf-target-days" type="hidden" value="${escapeHtml(defaultTargetDays)}" />
+                </div>
+              </div>`
+            : `<input id="tf-target-days" type="hidden" value="${escapeHtml(defaultTargetDays)}" />`
+        }
 
         <div class="form-grid-2">
           <div class="field">
@@ -256,6 +297,30 @@ export function openTaskModal({
       updateDaysHint();
       estEl?.addEventListener('input', updateDaysHint);
 
+      const dlEl = root.querySelector('#tf-deadline');
+      const tdEl = root.querySelector('#tf-target-days');
+      root.querySelectorAll('[data-tm-day]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.tmDay;
+          root.querySelectorAll('[data-tm-day]').forEach((b) => b.classList.toggle('active', b === btn));
+          if (tdEl) tdEl.value = d;
+          if (dlEl) {
+            if (d === '') {
+              dlEl.value = '';
+            } else {
+              const dt = new Date();
+              dt.setDate(dt.getDate() + Number(d));
+              dlEl.value = dt.toISOString().slice(0, 10);
+            }
+          }
+        })
+      );
+      root.querySelector('#tf-clear-dl')?.addEventListener('click', () => {
+        if (dlEl) dlEl.value = '';
+        if (tdEl) tdEl.value = '';
+        root.querySelectorAll('[data-tm-day]').forEach((b) => b.classList.remove('active'));
+      });
+
       root.querySelector('#tf-cancel')?.addEventListener('click', closeModal);
 
       root.querySelector('#tf-delete')?.addEventListener('click', async () => {
@@ -291,14 +356,18 @@ export function openTaskModal({
               (el) => el.value
             );
 
+            const dlVal = root.querySelector('#tf-deadline').value;
+            const tdVal = root.querySelector('#tf-target-days')?.value;
             const payload = {
               title: root.querySelector('#tf-title').value.trim(),
               projectId: root.querySelector('#tf-project').value,
               description: root.querySelector('#tf-desc').value.trim(),
+              roleGuidance: root.querySelector('#tf-role-guide')?.value.trim() || '',
               status: root.querySelector('#tf-status').value,
               priority: root.querySelector('#tf-priority').value,
               startDate: root.querySelector('#tf-start').value,
-              deadline: root.querySelector('#tf-deadline').value,
+              deadline: dlVal || null,
+              targetDays: tdVal !== '' && tdVal !== undefined ? Number(tdVal) : null,
               estimatedHours: Number(root.querySelector('#tf-est').value || 0),
               actualHours: Number(root.querySelector('#tf-actual').value || 0),
               assignees,
@@ -374,6 +443,10 @@ export function openProjectModal({ hackathonId, project = null, members = [], on
             : ''
         }
         <div class="field">
+          <label class="field-label" for="pf-logo-file">Project Logo (PNG, JPG, WEBP — optional)</label>
+          <input id="pf-logo-file" class="input" type="file" accept="image/png,image/jpeg,image/webp" style="padding:8px;" />
+        </div>
+        <div class="field">
           <span class="field-label">Assigned Members</span>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             ${members
@@ -435,12 +508,20 @@ export function openProjectModal({ hackathonId, project = null, members = [], on
             assignedMembers,
             ...(isEdit ? { status: root.querySelector('#pf-status').value } : {}),
           };
+          let targetProjectId = project?._id;
           if (isEdit) {
             await api.patch(`/api/workspaces/${hackathonId}/projects/${project._id}`, payload);
             showToast('Project updated.', 'success');
           } else {
-            await api.post(`/api/workspaces/${hackathonId}/projects`, payload);
+            const createdProj = await api.post(`/api/workspaces/${hackathonId}/projects`, payload);
+            targetProjectId = createdProj._id;
             showToast('Project created.', 'success');
+          }
+          const logoFile = root.querySelector('#pf-logo-file')?.files?.[0];
+          if (logoFile && targetProjectId) {
+            const fd = new FormData();
+            fd.append('logo', logoFile);
+            await api.upload(`/api/workspaces/${hackathonId}/projects/${targetProjectId}/logo`, fd, 'POST');
           }
           closeModal();
           if (onSaved) await onSaved();
@@ -615,6 +696,11 @@ export function openAdminTaskModal({
         </div>
 
         <div class="field">
+          <label class="field-label" for="atf-role-guide">Role Instructions / Deliverables Scope (shown to assigned member)</label>
+          <input id="atf-role-guide" class="input" placeholder="e.g. Build Express endpoint + Socket stream and document payload for frontend" />
+        </div>
+
+        <div class="field">
           <label class="field-label" for="atf-desc">Description</label>
           <textarea id="atf-desc" class="textarea" placeholder="Scope, acceptance criteria, and deliverables…"></textarea>
         </div>
@@ -641,12 +727,36 @@ export function openAdminTaskModal({
 
         <div class="form-grid-2">
           <div class="field">
-            <label class="field-label" for="atf-dl">Deadline</label>
-            <input id="atf-dl" class="input" type="date" required value="${toDateInputValue(new Date(Date.now() + 2 * 86400000))}" />
+            <label class="field-label" for="atf-dl">
+              <span>Deadline (Optional)</span>
+              <button type="button" class="btn-ghost" id="atf-clear-dl" style="font-size:0.72rem;color:var(--accent-primary-bright);padding:0 4px;">Clear (Optional)</button>
+            </label>
+            <input id="atf-dl" class="input" type="date" value="${toDateInputValue(new Date(Date.now() + 2 * 86400000))}" />
           </div>
           <div class="field">
             <label class="field-label" for="atf-est">Estimated Time (Hours)</label>
             <input id="atf-est" class="input" type="number" min="0" step="0.5" value="4" />
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">Quick Target Window (Over in X Days):</span>
+          <div class="todo-pill-group">
+            ${[
+              { d: '0', l: 'Today' },
+              { d: '1', l: 'Over in 1d' },
+              { d: '2', l: 'Over in 2d' },
+              { d: '3', l: 'Over in 3d' },
+              { d: '5', l: 'Over in 5d' },
+              { d: '7', l: 'Over in 7d' },
+              { d: '', l: 'No Deadline' },
+            ]
+              .map(
+                (p) =>
+                  `<button type="button" class="day-pill ${p.d === '2' ? 'active' : ''}" data-atm-day="${p.d}">${p.l}</button>`
+              )
+              .join('')}
+            <input id="atf-target-days" type="hidden" value="2" />
           </div>
         </div>
 
@@ -771,6 +881,28 @@ export function openAdminTaskModal({
         });
       });
 
+      root.querySelectorAll('[data-atm-day]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          const d = btn.dataset.atmDay;
+          root.querySelectorAll('[data-atm-day]').forEach((b) => b.classList.toggle('active', b === btn));
+          root.querySelector('#atf-target-days').value = d;
+          const dlInput = root.querySelector('#atf-dl');
+          if (d === '') {
+            dlInput.value = '';
+          } else {
+            const dt = new Date();
+            dt.setDate(dt.getDate() + Number(d));
+            dlInput.value = dt.toISOString().slice(0, 10);
+          }
+        })
+      );
+
+      root.querySelector('#atf-clear-dl')?.addEventListener('click', () => {
+        root.querySelector('#atf-dl').value = '';
+        root.querySelector('#atf-target-days').value = '';
+        root.querySelectorAll('[data-atm-day]').forEach((b) => b.classList.remove('active'));
+      });
+
       root.querySelector('#atf-cancel')?.addEventListener('click', closeModal);
 
       root.querySelector('#hf-adm-task-form')?.addEventListener('submit', async (e) => {
@@ -791,13 +923,17 @@ export function openAdminTaskModal({
           const dependencies = Array.from(root.querySelectorAll('input[name="atf-deps"]:checked')).map(
             (el) => el.value
           );
+          const dlVal = root.querySelector('#atf-dl').value;
+          const tdVal = root.querySelector('#atf-target-days').value;
           await api.post(`/api/workspaces/${hackId}/tasks`, {
             projectId,
             title: root.querySelector('#atf-title').value.trim(),
+            roleGuidance: root.querySelector('#atf-role-guide').value.trim(),
             description: root.querySelector('#atf-desc').value.trim(),
             priority: root.querySelector('#atf-prio').value,
             status: root.querySelector('#atf-status').value,
-            deadline: root.querySelector('#atf-dl').value,
+            deadline: dlVal || null,
+            targetDays: tdVal !== '' ? Number(tdVal) : null,
             estimatedHours: Number(root.querySelector('#atf-est').value || 0),
             assignees,
             dependencies,
