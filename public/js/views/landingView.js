@@ -1,0 +1,298 @@
+import { api } from '../core/api.js';
+import { navigate } from '../core/router.js';
+import { animateCounters, animateHeroEntrance, animateStagger } from '../core/motion.js';
+import { bindThemeToggles, renderThemeToggleHtml } from '../core/theme.js';
+import {
+  escapeHtml,
+  formatShortDate,
+  hackathonStatusBadge,
+  renderHackathonLogo,
+  renderIcons,
+  renderRingGauge,
+} from '../core/ui.js';
+
+export async function renderLandingView(root, session) {
+  root.innerHTML = `
+    <div class="view-animate">
+      <header class="landing-nav">
+        <div class="container landing-nav-inner">
+          <a href="/" class="brand-lockup" data-nav="/">
+            <span class="brand-mark">HF</span>
+            <span class="brand-name">HACKFORGE</span>
+            <span class="brand-tag">Command OS</span>
+          </a>
+          <div class="landing-nav-actions">
+            <a href="#hackathons" class="btn btn-ghost btn-sm nav-hide-sm">Workspaces</a>
+            ${renderThemeToggleHtml()}
+            ${
+              session?.isMember
+                ? `<button class="btn btn-secondary btn-sm" id="btn-resume-member">
+                    <i data-lucide="arrow-right-circle" style="width:15px;height:15px;"></i>
+                    Resume ${escapeHtml(session.member.hackathonName)}
+                  </button>`
+                : ''
+            }
+            ${
+              session?.isAdmin
+                ? `<button class="btn btn-primary btn-sm" id="btn-go-admin-dash">
+                    <i data-lucide="shield-check" style="width:15px;height:15px;"></i>
+                    Command Center
+                  </button>`
+                : `<button class="btn btn-secondary btn-sm" id="btn-admin-entry">
+                    <i data-lucide="lock" style="width:14px;height:14px;"></i>
+                    Admin Access
+                  </button>`
+            }
+          </div>
+        </div>
+      </header>
+
+      <section class="hero-section">
+        <div class="container hero-layout">
+          <div>
+            <div class="hero-kicker">
+              <span class="pulse-dot"></span>
+              <span>Private Multi-Hackathon Operating System</span>
+            </div>
+            <h1 class="hero-title">
+              Precision execution for <span class="gradient-text">every hackathon</span> you build.
+            </h1>
+            <p class="hero-subtitle">
+              Isolated team workspaces, deterministic priority intelligence, dependency-aware roadmaps,
+              and centralized command oversight — engineered for fast-moving engineering squads.
+            </p>
+            <div class="hero-cta-row">
+              <a href="#hackathons" class="btn btn-primary btn-lg">
+                <i data-lucide="compass" style="width:18px;height:18px;"></i>
+                Select Hackathon Workspace
+              </a>
+              <button class="btn btn-secondary btn-lg" id="btn-hero-admin">
+                <i data-lucide="terminal" style="width:17px;height:17px;"></i>
+                ${session?.isAdmin ? 'Open Admin Command Center' : 'Administrator Vault'}
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-telemetry spotlight-card beam-border float-gentle">
+            <div class="telemetry-header">
+              <div class="telemetry-dots"><span></span><span></span><span></span></div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div class="eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+                <span class="mono">HACKFORGE // ECOSYSTEM</span>
+              </div>
+            </div>
+            <div class="telemetry-stack" id="hero-telemetry-rows">
+              <div class="telemetry-row">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="badge badge-accent"><i data-lucide="layers" style="width:12px;height:12px;"></i>Active Arenas</span>
+                </div>
+                <strong class="mono" style="font-size:1.15rem;" id="hero-stat-total">—</strong>
+              </div>
+              <div class="telemetry-row">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="badge badge-success"><i data-lucide="shield" style="width:12px;height:12px;"></i>Isolation Mode</span>
+                </div>
+                <span class="mono muted" style="font-size:0.84rem;">Per-Hackathon Auth</span>
+              </div>
+              <div class="telemetry-row">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="badge badge-cyan"><i data-lucide="git-branch" style="width:12px;height:12px;"></i>Task Engine</span>
+                </div>
+                <span class="mono muted" style="font-size:0.84rem;">DAG Dependencies + SLA</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="discovery-section" id="hackathons">
+        <div class="container">
+          <div class="section-header-row">
+            <div>
+              <h2 style="font-size:1.65rem;font-weight:800;">Available Hackathons</h2>
+              <p class="muted" style="font-size:0.92rem;margin-top:4px;">
+                Select your hackathon to enter its dedicated team authentication portal.
+              </p>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;width:min(300px,100%);">
+              <input
+                type="search"
+                id="landing-search"
+                class="input"
+                placeholder="Filter by hackathon, college, or team…"
+                style="min-height:38px;"
+              />
+            </div>
+          </div>
+
+          <div id="landing-hackathon-grid" class="hackathon-grid">
+            ${Array.from({ length: 3 })
+              .map(
+                () => `
+              <div class="surface-card" style="padding:22px;height:220px;">
+                <div class="skeleton" style="width:48px;height:48px;margin-bottom:14px;"></div>
+                <div class="skeleton" style="width:65%;height:20px;margin-bottom:10px;"></div>
+                <div class="skeleton" style="width:90%;height:14px;margin-bottom:8px;"></div>
+                <div class="skeleton" style="width:45%;height:14px;"></div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+
+  renderIcons();
+  bindThemeToggles(root);
+  animateHeroEntrance(root);
+
+  root.querySelector('#btn-admin-entry')?.addEventListener('click', () => navigate('/admin/login'));
+  root.querySelector('#btn-go-admin-dash')?.addEventListener('click', () =>
+    navigate('/admin/command-center')
+  );
+  root.querySelector('#btn-hero-admin')?.addEventListener('click', () =>
+    navigate(session?.isAdmin ? '/admin/command-center' : '/admin/login')
+  );
+  root.querySelector('#btn-resume-member')?.addEventListener('click', () => {
+    if (session?.member?.hackathonSlug) {
+      navigate(`/h/${session.member.hackathonSlug}/overview`);
+    }
+  });
+
+  let allHackathons = [];
+  try {
+    allHackathons = await api.get('/api/public/hackathons');
+  } catch (err) {
+    const grid = document.getElementById('landing-hackathon-grid');
+    if (grid) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div class="empty-icon"><i data-lucide="wifi-off"></i></div>
+          <h3>Unable to load hackathons</h3>
+          <p class="muted">${escapeHtml(err.message)}</p>
+        </div>
+      `;
+      renderIcons();
+    }
+    return;
+  }
+
+  const statTotal = document.getElementById('hero-stat-total');
+  if (statTotal) {
+    statTotal.dataset.countTo = String(allHackathons.length);
+    statTotal.textContent = String(allHackathons.length);
+    animateCounters(root);
+  }
+
+  const renderGrid = (query = '') => {
+    const grid = document.getElementById('landing-hackathon-grid');
+    if (!grid) return;
+
+    const q = query.trim().toLowerCase();
+    const filtered = !q
+      ? allHackathons
+      : allHackathons.filter((h) =>
+          [h.name, h.college, h.city, h.teamName, h.ideaTitle]
+            .filter(Boolean)
+            .some((v) => v.toLowerCase().includes(q))
+        );
+
+    if (!filtered.length) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <div class="empty-icon"><i data-lucide="sparkles"></i></div>
+          <h3>${allHackathons.length ? 'No matching hackathons' : 'No hackathons provisioned yet'}</h3>
+          <p class="muted" style="max-width:44ch;">
+            ${
+              allHackathons.length
+                ? 'Try a different hackathon name, college, or team keyword.'
+                : 'The administrator has not opened any public hackathon workspaces yet. Sign in to the Administrator Vault to create the first workspace.'
+            }
+          </p>
+          ${
+            !allHackathons.length
+              ? `<button class="btn btn-primary btn-sm" id="empty-admin-cta">Open Administrator Vault</button>`
+              : ''
+          }
+        </div>
+      `;
+      renderIcons();
+      grid.querySelector('#empty-admin-cta')?.addEventListener('click', () =>
+        navigate('/admin/login')
+      );
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map(
+        (h, i) => `
+      <article class="surface-card spotlight-card hack-card stagger-target" style="--stagger-i:${i};" data-open-hack="${escapeHtml(h.slug)}">
+        <div class="hack-card-top">
+          <div class="hack-card-identity">
+            ${renderHackathonLogo(h, 52)}
+            <div style="min-width:0;">
+              <h3 class="hack-card-title">${escapeHtml(h.name)}</h3>
+              <div class="hack-card-meta" style="margin-top:4px;">
+                <span><i data-lucide="building-2" style="width:13px;height:13px;"></i>${escapeHtml(h.college)}${h.city ? `, ${escapeHtml(h.city)}` : ''}</span>
+              </div>
+            </div>
+          </div>
+          ${hackathonStatusBadge(h.status)}
+        </div>
+
+        ${
+          h.ideaTitle
+            ? `<div class="hack-card-idea">
+                <div class="subtle" style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;">
+                  Team ${escapeHtml(h.teamName)}
+                </div>
+                <div style="font-weight:600;font-size:0.93rem;">${escapeHtml(h.ideaTitle)}</div>
+              </div>`
+            : `<div class="hack-card-meta">
+                <span><i data-lucide="users" style="width:13px;height:13px;"></i>Team ${escapeHtml(h.teamName)}</span>
+              </div>`
+        }
+
+        <div class="hack-card-footer">
+          <div style="display:flex;align-items:center;gap:14px;font-size:0.8rem;color:var(--text-secondary);">
+            ${
+              h.memberCount !== null
+                ? `<span style="display:inline-flex;align-items:center;gap:5px;"><i data-lucide="users" style="width:14px;height:14px;"></i>${h.memberCount} members</span>`
+                : ''
+            }
+            <span style="display:inline-flex;align-items:center;gap:5px;"><i data-lucide="calendar" style="width:14px;height:14px;"></i>${escapeHtml(formatShortDate(h.mainDeadline))}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${h.progress !== null ? renderRingGauge(h.progress, 42, 4) : ''}
+            <span class="btn btn-secondary btn-sm">
+              Enter <i data-lucide="arrow-right" style="width:14px;height:14px;"></i>
+            </span>
+          </div>
+        </div>
+      </article>
+    `
+      )
+      .join('');
+
+    renderIcons();
+    animateStagger(grid, '.stagger-target');
+
+    grid.querySelectorAll('[data-open-hack]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const slug = card.dataset.openHack;
+        if (session?.isAdmin || (session?.isMember && session.member?.hackathonSlug === slug)) {
+          navigate(`/h/${slug}/overview`);
+        } else {
+          navigate(`/h/${slug}/login`);
+        }
+      });
+    });
+  };
+
+  renderGrid();
+  document.getElementById('landing-search')?.addEventListener('input', (e) => {
+    renderGrid(e.target.value);
+  });
+}
